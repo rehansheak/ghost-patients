@@ -1,0 +1,11 @@
+table,rows,columns,page_says,where_it_says_so,copy
+Medical insurance costs,1338,7,synthetic,"Simulated from US Census statistics (R package liver, citing the textbook it comes from; the Kaggle page itself does not say)",https://github.com/stedy/Machine-Learning-with-R-datasets/blob/master/insurance.csv
+Smoker status (Kaggle Playground S3E24),159256,24,synthetic,"Made by a deep learning model trained on a real table",https://github.com/gitgoap/ml-olympiad-smoking
+Heart failure prediction,918,12,real,"Five older hospital datasets joined together",https://github.com/greedisgood999999/CVD_prediction
+Cardiovascular disease,70000,13,real,"Collected at medical examinations; the page does not say where",https://github.com/caravanuden/cardio
+Indian liver patients,583,11,real,"Collected in Andhra Pradesh, India",https://github.com/saahil1292/indian_liver_patients
+Hepatitis C blood tests,615,14,real,"Blood donors and patients, donated by Hannover Medical School",https://github.com/Ninjalice/HEPATITIS_C_MODEL
+Maternal health risk,1014,7,real,"Collected from hospitals and clinics in rural Bangladesh",https://github.com/Lembani/maternal_health_risk
+Diabetes prediction,100000,9,no source,"Calls itself patient data but names no source",https://github.com/anandprakash0/Diabetes-prediction
+Student depression,27901,18,no source,"Describes what such a dataset typically contains",https://github.com/vladyslava-stepanovska/student-depression-prediction
+Gym members,973,15,no source,"Describes the columns but not where they came from",https://github.com/eesunmoon/aml_project
