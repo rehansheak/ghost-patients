@@ -1,6 +1,7 @@
 // The same checks as ghost_patients/checks.py, for the web page. No network, no libraries.
 const Ghost = (() => {
   const MAX_ROWS = 2000, MAX_COLUMNS = 25, MIN_ROWS = 300, FEW_LINKS = 0.05, HALF = 0.5, MANY_COPIES = 0.30;
+  const DEEP_ROWS = 10000, DEEP_MIN = 500, IN_GROUP = 100, RANDOM = 2, FEW_COLUMNS = 8, IMPOSSIBLE = 0.01;
   const EMPTY = new Set(['', '#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN', '-NaN', '-nan', '1.#IND', '1.#QNAN', '<NA>', 'N/A', 'NA', 'NULL', 'NaN', 'None', 'n/a', 'nan', 'null', 'inf', '-inf', 'Inf', '-Inf']);
 
   // ---- reading the file ----
@@ -44,9 +45,9 @@ const Ghost = (() => {
   }
 
   // ---- the checks ----
-  function prepare(t) {
+  function prepare(t, most = MAX_ROWS) {
     let pick = null;
-    if (t.rows > MAX_ROWS) { const rnd = random(7), ix = Uint32Array.from({ length: t.rows }, (_, i) => i); for (let i = 0; i < MAX_ROWS; i++) { const j = i + Math.floor(rnd() * (t.rows - i)); [ix[i], ix[j]] = [ix[j], ix[i]]; } pick = ix.slice(0, MAX_ROWS); }
+    if (t.rows > most) { const rnd = random(7), ix = Uint32Array.from({ length: t.rows }, (_, i) => i); for (let i = 0; i < most; i++) { const j = i + Math.floor(rnd() * (t.rows - i)); [ix[i], ix[j]] = [ix[j], ix[i]]; } pick = ix.slice(0, most); }
     const measured = [], groups = [];
     for (const c of t.columns) {
       const v = pick ? Array.from(pick, i => c.cells[i]) : c.cells, filled = v.filter(x => x !== null);
@@ -99,8 +100,60 @@ const Ghost = (() => {
     return groups.filter(g => { const m = new Map(); let n = 0; for (const v of g.cells) if (v !== null) { m.set(v, (m.get(v) || 0) + 1); n++; } if (n < 200) return false; const e = n / m.size; let x = 0; for (const o of m.values()) x += (o - e) ** 2 / e; return chiTail(x, m.size - 1) > .01; }).map(g => g.name);
   }
   function copies(t) {
-    const keep = t.columns.filter(c => new Set(c.cells).size <= .95 * t.rows); if (keep.length < 8) return 0;
-    const seen = new Set(); let d = 0; for (let r = 0; r < t.rows; r++) { const k = keep.map(c => c.cells[r] === null ? '\u0000' : c.cells[r]).join('\u0001'); if (seen.has(k)) d++; else seen.add(k); } return d / t.rows;
+    const keep = t.columns.filter(c => new Set(c.cells).size <= .95 * t.rows); if (!keep.length) return { share: 0, used: 0 };
+    const seen = new Set(); let d = 0; for (let r = 0; r < t.rows; r++) { const k = keep.map(c => c.cells[r] === null ? '\u0000' : c.cells[r]).join('\u0001'); if (seen.has(k)) d++; else seen.add(k); } return { share: d / t.rows, used: keep.length };
+  }
+
+  // Measurements that behave like a random number generator, even inside groups. See random_columns() in checks.py.
+  function evenness(x, rnd) {
+    const m = new Map(); for (const v of x) m.set(v, (m.get(v) || 0) + 1);
+    const u = [...m.keys()].sort((a, b) => a - b), n = x.length; if (u.length < 4) return null;
+    if (u.length <= 40 && n / u.length >= 8) { const e = n / u.length; let c = 0; for (const o of m.values()) c += (o - e) ** 2 / e; return chiTail(c, u.length - 1); }
+    let step = Infinity; for (let i = 1; i < u.length; i++) step = Math.min(step, u[i] - u[i - 1]);
+    return flatChance((u[u.length - 1] - u[0]) / step < 5000 ? x.map(v => v + rnd() * step) : x);
+  }
+  function tied(a, b, group, inside) {
+    let total = 0, freedom = 0; const sum = v => v.reduce((x, y) => x + y, 0);
+    for (const g of inside) {
+      const m = Array.from({ length: a.size }, () => new Float64Array(b.size)); let n = 0;
+      for (let r = 0; r < group.length; r++) if (group[r] === g && a.c[r] >= 0 && b.c[r] >= 0) { m[a.c[r]][b.c[r]]++; n++; }
+      if (n < IN_GROUP) continue;
+      const keep = [...Array(b.size).keys()].filter(k => sum(m.map(r => r[k])) >= 10), k = m.filter(r => sum(r) >= 10).map(r => keep.map(j => r[j]));
+      if (k.length < 2 || keep.length < 2) continue;
+      const rs = k.map(sum), cs = keep.map((_, j) => sum(k.map(r => r[j]))), N = sum(rs); if (rs.some(v => !v) || cs.some(v => !v)) continue;
+      k.forEach((r, i) => r.forEach((o, j) => { const e = rs[i] * cs[j] / N; total += (o - e) ** 2 / e; })); freedom += (rs.length - 1) * (cs.length - 1);
+    }
+    return freedom ? chiTail(total, freedom) : null;
+  }
+  function randomColumns(t) {
+    let best = { names: [], held: null }; if (t.rows < DEEP_MIN) return best;
+    const { measured, groups } = prepare(t, DEEP_ROWS); if (measured.length < 2) return best;
+    const n = measured[0].x.length, rnd = random(31), mc = measured.map(codes), gc = groups.map(codes);
+    for (let h = -1; h < groups.length; h++) {
+      const group = h < 0 ? new Array(n).fill(0) : gc[h].c, size = new Map(); for (const g of group) if (g >= 0) size.set(g, (size.get(g) || 0) + 1);
+      const inside = [...size.keys()].filter(g => size.get(g) >= IN_GROUP); if (inside.reduce((a, g) => a + size.get(g), 0) < .8 * n || (h >= 0 && inside.length < 2)) continue;
+      const found = [];
+      measured.forEach((c, i) => {
+        if (new Set(c.x.filter(v => !Number.isNaN(v))).size < 8) return;
+        const parts = inside.map(g => c.x.filter((v, r) => group[r] === g && !Number.isNaN(v))), ev = parts.map(p => p.length >= IN_GROUP ? evenness(p, rnd) : null);
+        if (ev.includes(null) || Math.min(...ev) * ev.length < .001) return;
+        const ties = [...mc.filter((_, j) => j !== i), ...gc.filter((_, j) => j !== h)].map(o => tied(mc[i], o, group, inside)).filter(p => p !== null);
+        if (ties.length >= 2 && Math.min(...ties) * ties.length >= .01) found.push(c.name);
+      });
+      if (found.length > best.names.length) best = { names: found, held: h < 0 ? null : groups[h].name };
+    }
+    return best;
+  }
+
+  // Things a body cannot do.
+  function impossible(t) {
+    const get = re => { for (const c of t.columns) if (re.test(c.name)) { const x = c.cells.map(v => v === null ? NaN : asNumber(v)); if (x.filter(v => !Number.isNaN(v)).length > .5 * x.length) return x; } return null; };
+    const out = [], add = (a, wrong, text) => { let both = 0, off = 0; for (let i = 0; i < t.rows; i++) if (a.every(x => !Number.isNaN(x[i]))) { both++; if (wrong(i)) off++; } if (both) out.push({ off, both, text }); };
+    const hi = get(/systolic|sys_?bp|\bsbp|^ap_hi$/i), lo = get(/diastolic|dia_?bp|\bdbp|^ap_lo$/i);
+    if (hi && lo) add([hi, lo], i => lo[i] >= hi[i], 'have a lower blood pressure number as high as the upper one, or higher');
+    const H = get(/^height/i), W = get(/^weight/i), B = get(/^bmi$/i);
+    if (H && W && B) { const s = H.filter(v => !Number.isNaN(v)).sort((a, b) => a - b), mid = s[s.length >> 1]; if (mid > 1 && mid < 250) { const k = mid > 3 ? 100 : 1; add([H.map(v => v > 0 ? v : NaN), W, B], i => Math.abs(W[i] / (H[i] / k) ** 2 - B[i]) > 2, 'have a BMI that does not match their height and weight'); } }
+    return out;
   }
   const endless = measured => measured.filter(c => { const x = c.x.filter(v => !Number.isNaN(v)); return x.length && x.filter(v => Math.abs(v - Math.round(v * 1e5) / 1e5) > 1e-9).length / x.length > .9; }).map(c => c.name);
 
@@ -149,13 +202,15 @@ const Ghost = (() => {
     const fl = flat(measured); if (nm >= 3) f.push({ check: 'Flat measurements', flagged: fl.length >= 3 && fl.length / nm >= HALF, text: `${fl.length} of ${nm} measurements are spread evenly from lowest to highest.`, columns: fl });
     const ev = even(groups); if (ng >= 3) f.push({ check: 'Equal groups', flagged: ev.length >= 3 && ev.length / ng >= HALF, text: `${ev.length} of ${ng} categories have the same number of people in every group.`, columns: ev });
     const lo = endless(measured); if (nm >= 3) f.push({ check: 'Endless decimals', flagged: lo.length >= 3 && lo.length / nm >= HALF, text: `${lo.length} of ${nm} measurements carry six or more decimals.`, columns: lo });
-    const cp = copies(t); f.push({ check: 'Copied rows', flagged: cp >= MANY_COPIES, text: `${pct(cp)} of rows repeat an earlier row once ID columns are ignored.` });
+    if (t.rows >= DEEP_MIN && nm >= 2) { const q = randomColumns(t); f.push({ check: 'Random columns', flagged: q.names.length >= RANDOM, text: `${q.names.length} of ${nm} measurements look like random numbers${q.held ? ` among people with the same ${q.held}` : ''}: spread evenly, and unrelated to every other column.`, columns: q.names }); }
+    const cp = copies(t); f.push({ check: 'Copied rows', flagged: cp.share >= MANY_COPIES && cp.used >= FEW_COLUMNS, text: `${pct(cp.share)} of rows repeat an earlier row once ID columns are ignored.${cp.share >= MANY_COPIES && cp.used < FEW_COLUMNS ? ` With only ${cp.used} columns to compare, some of that can be luck.` : ''}` });
+    for (const q of impossible(t)) f.push({ check: "Can't be true", flagged: q.off / q.both >= IMPOSSIBLE, text: `${q.off.toLocaleString('en-US')} of ${q.both.toLocaleString('en-US')} people ${q.text}.` });
     const mix = t.rows < MIN_ROWS ? { share: NaN } : blended(t), num = x => x.toLocaleString('en-US');
     if (!Number.isNaN(mix.share)) f.push({ check: 'Blended rows', flagged: mix.share >= .05, text: `${pct(mix.share)} of the rows tested sit exactly between two other rows.${mix.example ? ` Row ${num(mix.example.row)} is ${pct(mix.example.part)} of the way from row ${num(mix.example.one)} to row ${num(mix.example.two)} in every number.` : ''}` });
     const s = new Set(f.filter(x => x.flagged).map(x => x.check));
-    const verdict = t.rows < MIN_ROWS ? 'Too few rows to tell' : s.has('Nothing is related') && s.size >= 2 ? 'Looks generated' : s.has('Blended rows') ? 'Padded with invented rows' : s.has('Nothing is related') || s.has('Flat measurements') ? 'Look closer' : !enough ? 'Not enough columns to tell' : 'No sign found';
+    const verdict = t.rows < MIN_ROWS ? 'Too few rows to tell' : s.has('Nothing is related') && s.size >= 2 ? 'Looks generated' : s.has('Blended rows') ? 'Padded with invented rows' : s.has('Random columns') ? 'Some columns look generated' : s.has('Nothing is related') || s.has('Flat measurements') ? 'Look closer' : !enough ? 'Not enough columns to tell' : 'No sign found';
     return { rows: t.rows, columns: t.columns.length, verdict, findings: f, web, used: nm + ng };
   }
-  return { parse, inspect, blended, chiTail, flatChance, random };
+  return { parse, inspect, blended, randomColumns, impossible, chiTail, flatChance, random };
 })();
 if (typeof module !== 'undefined') module.exports = Ghost;

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .checks import (MIN_ROWS, Finding, blended_rows, endless_decimals, even_groups, flat_measurements,
-                     linked_pairs, prepare, repeated_rows)
+from .checks import (DEEP_MIN, MIN_ROWS, Finding, blended_rows, endless_decimals, even_groups, flat_measurements,
+                     impossible, linked_pairs, prepare, random_columns, repeated_rows)
 
 # Cut-offs were set by hand while looking at the real tables in benchmark/, so the
 # false-alarm rate there is a little kinder than it would be on new data.
@@ -13,9 +13,12 @@ FEW_LINKS = 0.05
 HALF = 0.5
 MANY_COPIES = 0.30
 BLENDED = 0.05
-# Equal groups, long decimals and copied rows turn up in plenty of honest tables
-# (designed experiments, averages, surveys), so on their own they are only notes.
+# Equal groups, long decimals, copied rows and impossible values turn up in plenty of honest tables
+# (designed experiments, averages, surveys, typing slips), so on their own they are only notes.
 STRONG = {"Nothing is related", "Flat measurements"}
+RANDOM = 2          # one random-looking column can be a day of the month or a row number. Two is a sign.
+FEW_COLUMNS = 8     # with fewer columns than this, two different people can match by luck
+IMPOSSIBLE = .01
 
 
 def inspect(table: pd.DataFrame) -> list[Finding]:
@@ -41,9 +44,20 @@ def inspect(table: pd.DataFrame) -> list[Finding]:
     if n_m >= 3:
         out.append(Finding("Endless decimals", len(long) / n_m, n_m, len(long) >= 3 and len(long) / n_m >= HALF,
                            f"{len(long)} of {n_m} measurements carry six or more decimals.", long))
-    copies = repeated_rows(table)
-    out.append(Finding("Copied rows", copies, len(table), copies >= MANY_COPIES,
-                       f"{copies:.0%} of rows repeat an earlier row once ID columns are ignored."))
+    if len(table) >= DEEP_MIN and n_m >= 2:
+        odd, held = random_columns(table)
+        where = f" among people with the same {held}" if held else ""
+        text = f"{len(odd)} of {n_m} measurements look like random numbers{where}: spread evenly, and unrelated to every other column."
+        out.append(Finding("Random columns", len(odd) / n_m, n_m, len(odd) >= RANDOM, text, odd))
+    copies, compared = repeated_rows(table)
+    text = f"{copies:.0%} of rows repeat an earlier row once ID columns are ignored."
+    if copies >= MANY_COPIES and compared < FEW_COLUMNS:
+        text += f" With only {compared} columns to compare, some of that can be luck."
+    out.append(Finding("Copied rows", copies, len(table), copies >= MANY_COPIES and compared >= FEW_COLUMNS, text))
+    for people, both, what in impossible(table):
+        if both:
+            out.append(Finding("Can't be true", people / both, both, people / both >= IMPOSSIBLE,
+                               f"{people:,} of {both:,} people {what}."))
     mixed, used, example = blended_rows(table)
     if used >= 4 and mixed == mixed:
         text = f"{mixed:.0%} of the rows tested sit exactly between two other rows."
@@ -62,6 +76,8 @@ def verdict(findings: list[Finding], rows: int) -> str:
         return "Looks generated"
     if "Blended rows" in signs:
         return "Padded with invented rows"
+    if "Random columns" in signs:
+        return "Some columns look generated"
     if signs & STRONG:
         return "Look closer"
     if not any(f.check == "Nothing is related" for f in findings):

@@ -4,6 +4,7 @@ import pytest
 
 from ghost_patients import inspect, text_report, verdict
 from ghost_patients.checks import blended_rows
+from ghost_patients.checks import impossible, random_columns
 
 
 def random_patients(n=1500, seed=1):
@@ -123,3 +124,40 @@ def test_verdict_names_the_padding():
     table = pad(decimal_patients(), 300)
     assert verdict(inspect(table), len(table)) == "Padded with invented rows"
     assert "of the way from row" in text_report("x", table)
+
+
+def two_clouds(n=4000, seed=6):
+    """A fake that fooled the first version: sick people get higher numbers, but each number is drawn at random."""
+    r = np.random.default_rng(seed)
+    sick = r.random(n) < .3
+    return pd.DataFrame({"sugar": 80 + 10 * r.integers(0, 18, n) + 60 * sick, "hba1c": (np.where(sick, 57, 35) + r.integers(0, 30, n)) / 10,
+                         "age": r.normal(50 + 10 * sick, 12).round(), "bmi": r.normal(27 + 3 * sick, 4).round(1), "diabetes": sick.astype(int)})
+
+
+def test_random_numbers_inside_groups_are_found():
+    table = two_clouds()
+    assert random_columns(table) == (["sugar", "hba1c"], "diabetes")
+    assert verdict(inspect(table), len(table)) == "Some columns look generated"
+
+
+def test_linked_measurements_are_not_called_random():
+    table = two_clouds()
+    table["hba1c"] = (3 + table["sugar"] / 45 + np.random.default_rng(1).normal(0, .6, len(table))).round(1)
+    assert random_columns(table)[0] == []
+
+
+def test_one_random_looking_column_is_not_enough():
+    """A day of the month is spread evenly and unrelated to anything, and there is nothing wrong with it."""
+    table = decimal_patients(2000)
+    table["Day"] = np.random.default_rng(8).integers(1, 29, 2000)
+    assert random_columns(table)[0] == ["Day"]
+    assert not next(f for f in inspect(table) if f.check == "Random columns").flagged
+
+
+def test_impossible_blood_pressures_are_counted_but_do_not_accuse():
+    table = decimal_patients(1000)
+    table["SystolicBP"] = (90 + .6 * table.Age).round()
+    table["DiastolicBP"] = (table.SystolicBP * .65).round()
+    table.loc[:49, "DiastolicBP"] = 200
+    assert impossible(table)[0][:2] == (50, 1000)
+    assert verdict(inspect(table), 1000) == "No sign found"

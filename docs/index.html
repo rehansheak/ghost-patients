@@ -80,13 +80,14 @@ for (const k of ['real', 'fake']) { const e = EXAMPLES[k]; $('#' + k).innerHTML 
 const SAY = {
   'Looks generated': 'Almost no columns are related, and there is at least one more sign. Real groups of people rarely look like this. A planned experiment can.',
   'Padded with invented rows': 'Some rows were made by blending two others. It is a common way to pad a small group before training a model, and those rows are not people. Remove them before you count, test or publish anything.',
+  'Some columns look generated': 'Two or more measurements behave like random numbers: spread evenly, and unrelated to everything else, even among similar people. Real bodies almost never do that. Ask how those columns were made before you use them.',
   'Look closer': 'One strong sign turned up. Find out how these rows were collected before you use them.',
   'No sign found': 'The columns are tied together the way real ones are. A careful fake would pass too, so still ask where the data came from.',
   'Not enough columns to tell': 'The main check needs more columns that can be compared. This table can’t pass or fail.',
   'Too few rows to tell': 'With fewer than 300 rows, chance looks too much like a pattern.' };
 function report(name, r) {
   const f = r.findings, L = r.web.pairs.filter(p => p.linked).map(p => [p.i, p.j, p.strength]), sure = r.verdict !== 'Too few rows to tell';
-  $('#out').innerHTML = `<div class="grid"><div><p class="file">${esc(name)}: ${r.rows.toLocaleString('en-US')} ${r.rows === 1 ? 'row' : 'rows'}, ${r.columns} columns</p><p class="verdict ${/generated|closer|invented/.test(r.verdict) ? 'bad' : ''}">${r.verdict}</p><p>${SAY[r.verdict]}</p>${sure ? `<ul class="signs">${f.map(x => `<li><span class="m ${x.flagged ? 'y' : ''}">${x.flagged ? 'Sign' : 'Fine'}</span><span>${x.text}${x.flagged && x.columns ? `<small>${x.columns.slice(0, 12).map(esc).join(', ')}${x.columns.length > 12 ? ' and more' : ''}</small>` : ''}</span></li>`).join('')}</ul>` : ''}</div>
+  $('#out').innerHTML = `<div class="grid"><div><p class="file">${esc(name)}: ${r.rows.toLocaleString('en-US')} ${r.rows === 1 ? 'row' : 'rows'}, ${r.columns} columns</p><p class="verdict ${/generated|closer|invented/.test(r.verdict) ? 'bad' : ''}">${r.verdict}</p><p>${SAY[r.verdict]}</p>${sure ? `<ul class="signs">${f.map(x => `<li><span class="m ${x.flagged ? 'y' : ''}">${x.flagged ? 'Sign' : 'Fine'}</span><span>${esc(x.text)}${x.flagged && x.columns ? `<small>${x.columns.slice(0, 12).map(esc).join(', ')}${x.columns.length > 12 ? ' and more' : ''}</small>` : ''}</span></li>`).join('')}</ul>` : ''}</div>
   <div class="web">${r.web.names.length > 1 ? web(r.web.names, L, !calm).replaceAll('var(--wall)', 'var(--paper)') + `<p class="note">${r.web.pairs.length ? tied(r.web.share, r.web.pairs.length) : ''}</p>` : ''}<p>${r.used < r.columns ? `${r.columns - r.used} ${r.columns - r.used === 1 ? 'column was' : 'columns were'} left out: IDs, names, dates, long text, or more than 25 of one kind.` : ''}</p></div></div>`;
   $('#out').hidden = false; $('#out').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }

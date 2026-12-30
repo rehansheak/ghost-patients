@@ -7,6 +7,7 @@ what was seen, so a reader can go and look at the columns named.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -17,6 +18,9 @@ MAX_ROWS = 2000      # tests see at most this many rows, so a huge file is not j
 MAX_COLUMNS = 25
 SURPRISE = -9        # a blended row must be this unlikely by luck (one in a billion)
 MIN_ROWS = 300       # below this the tests cannot tell chance from pattern
+DEEP_ROWS = 10_000   # looking inside groups splits the table up, so that check reads more rows
+DEEP_MIN = 500       # and needs more rows to start with
+IN_GROUP = 100       # smallest group worth looking inside
 
 
 @dataclass
@@ -29,10 +33,10 @@ class Finding:
     columns: list[str] = field(default_factory=list)
 
 
-def prepare(table: pd.DataFrame, seed: int = 0) -> tuple[pd.DataFrame, pd.DataFrame]:
+def prepare(table: pd.DataFrame, seed: int = 0, rows: int = MAX_ROWS) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Split a table into measured columns and category columns; drop IDs, dates, names and constants."""
-    if len(table) > MAX_ROWS:
-        table = table.sample(MAX_ROWS, random_state=seed)
+    if len(table) > rows:
+        table = table.sample(rows, random_state=seed)
     measured, groups = {}, {}
     for name in table.columns:
         col = table[name].replace([np.inf, -np.inf], np.nan)
@@ -110,12 +114,110 @@ def even_groups(groups: pd.DataFrame) -> list[str]:
     return even
 
 
-def repeated_rows(table: pd.DataFrame) -> float:
-    """Share of rows that are exact copies of an earlier row once ID columns are set aside."""
+def _evenness(x: np.ndarray, rng) -> float | None:
+    """How likely values this evenly spread are, if every value between the ends were equally likely."""
+    values, counts = np.unique(x, return_counts=True)
+    if len(values) < 4:
+        return None
+    if len(values) <= 40 and len(x) / len(values) >= 8:
+        return stats.chisquare(counts).pvalue
+    step = np.min(np.diff(values))
+    if (values[-1] - values[0]) / step < 5000:
+        x = x + rng.uniform(0, step, len(x))
+    return stats.kstest(x, "uniform", args=(x.min(), x.max() - x.min())).pvalue
+
+
+def _tied(a: np.ndarray, b: np.ndarray, group: np.ndarray, inside: list[int]) -> float | None:
+    """Are two columns still related once you only compare people in the same group? Small means yes."""
+    total, freedom = 0.0, 0
+    for g in inside:
+        ok = (group == g) & (a >= 0) & (b >= 0)
+        if ok.sum() < IN_GROUP:
+            continue
+        grid = np.zeros((a.max() + 1, b.max() + 1))
+        np.add.at(grid, (a[ok], b[ok]), 1)
+        grid = grid[grid.sum(1) >= 10][:, grid.sum(0) >= 10]
+        if min(grid.shape) < 2:
+            continue
+        expected = np.outer(grid.sum(1), grid.sum(0)) / grid.sum()
+        if expected.min() <= 0:
+            continue
+        total += ((grid - expected) ** 2 / expected).sum()
+        freedom += (grid.shape[0] - 1) * (grid.shape[1] - 1)
+    return stats.chi2.sf(total, freedom) if freedom else None
+
+
+def random_columns(table: pd.DataFrame, seed: int = 0) -> tuple[list[str], str | None]:
+    """Measurements that behave like a random number generator, even inside groups.
+
+    Somebody can give sick people higher numbers and still draw every number at random. The table as a
+    whole then looks linked. So this holds one category still and asks two things of each measurement:
+    is it spread evenly over its values, and is it unrelated to every other column? A real body
+    measurement is almost never both. Returns the columns and the category that was held still.
+    """
+    if len(table) < DEEP_MIN:
+        return [], None
+    measured, groups = prepare(table, seed, DEEP_ROWS)
+    if measured.shape[1] < 2:
+        return [], None
+    rng, n = np.random.default_rng(seed), len(measured)
+    codes = {("m", c): _codes(measured[c].astype(float)) for c in measured} | {("g", c): _codes(groups[c]) for c in groups}
+    best: tuple[list[str], str | None] = ([], None)
+    for held in [None, *groups]:
+        group = np.zeros(n, int) if held is None else codes["g", held]
+        inside = [g for g in np.unique(group[group >= 0]) if (group == g).sum() >= IN_GROUP]
+        if sum((group == g).sum() for g in inside) < .8 * n or (held is not None and len(inside) < 2):
+            continue
+        found = []
+        for name in measured:
+            x = measured[name].to_numpy(float)
+            if np.unique(x[~np.isnan(x)]).size < 8:
+                continue
+            parts = [x[(group == g) & ~np.isnan(x)] for g in inside]
+            even = [_evenness(part, rng) if len(part) >= IN_GROUP else None for part in parts]
+            if None in even or min(even) * len(even) < .001:
+                continue
+            ties = [_tied(codes["m", name], other, group, inside) for key, other in codes.items()
+                    if key not in {("m", name), ("g", held)}]
+            ties = [p for p in ties if p is not None]
+            if len(ties) >= 2 and min(ties) * len(ties) >= .01:
+                found.append(name)
+        if len(found) > len(best[0]):
+            best = (found, held)
+    return best
+
+
+def _named(table: pd.DataFrame, pattern: str) -> pd.Series | None:
+    for name in table.columns:
+        if re.search(pattern, str(name), re.I):
+            x = pd.to_numeric(table[name], errors="coerce")
+            if x.notna().mean() > .5:
+                return x
+    return None
+
+
+def impossible(table: pd.DataFrame) -> list[tuple[int, int, str]]:
+    """Things a body cannot do: (people, people with both numbers, what is wrong)."""
+    out = []
+    high = _named(table, r"systolic|sys_?bp|\bsbp|^ap_hi$")
+    low = _named(table, r"diastolic|dia_?bp|\bdbp|^ap_lo$")
+    if high is not None and low is not None:
+        both = high.notna() & low.notna()
+        out.append((int((low[both] >= high[both]).sum()), int(both.sum()),
+                    "have a lower blood pressure number as high as the upper one, or higher"))
+    height, weight, bmi = _named(table, r"^height"), _named(table, r"^weight"), _named(table, r"^bmi$")
+    if height is not None and weight is not None and bmi is not None and 1 < height.median() < 250:
+        metres = height / 100 if height.median() > 3 else height
+        both = metres.gt(0) & weight.notna() & bmi.notna()
+        off = (weight / metres ** 2 - bmi).abs()[both] > 2
+        out.append((int(off.sum()), int(both.sum()), "have a BMI that does not match their height and weight"))
+    return out
+
+
+def repeated_rows(table: pd.DataFrame) -> tuple[float, int]:
+    """Share of rows that copy an earlier row once ID columns are set aside, and how many columns were compared."""
     keep = [c for c in table.columns if table[c].nunique(dropna=False) <= 0.95 * len(table)]
-    if len(keep) < 8:
-        return 0.0
-    return float(table[keep].duplicated().mean())
+    return (float(table[keep].duplicated().mean()) if keep else 0.0), len(keep)
 
 
 def endless_decimals(measured: pd.DataFrame) -> list[str]:

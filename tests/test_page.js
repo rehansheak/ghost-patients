@@ -12,3 +12,7 @@ const real = () => table(600, () => { const a = 40 + 25 * rnd(); return { age: a
 const pad = (t, extra) => { for (let i = 0; i < extra; i++) { const a = Math.floor(rnd() * 600), b = Math.floor(rnd() * 600), f = rnd(); for (const c of t.columns) c.cells.push(String(+c.cells[a] + f * (c.cells[b] - c.cells[a]))); } t.rows += extra; return t; };
 t('rows blended from two others are found and measured', () => { const x = pad(real(), 300), b = G.blended(x); near(b.share, 1 / 3, .1); a.ok(b.example.row > 600); a.equal(G.inspect(x).verdict, 'Padded with invented rows'); });
 t('honest rows are not called blended', () => a.equal(G.blended(real()).share, 0));
+
+const clouds = () => table(4000, () => { const sick = rnd() < .3; return { sugar: 80 + 10 * Math.floor(18 * rnd()) + (sick ? 60 : 0), hba1c: ((sick ? 5.7 : 3.5) + .1 * Math.floor(30 * rnd())).toFixed(1), age: (50 + (sick ? 10 : 0) + 12 * z()).toFixed(0), bmi: (27 + (sick ? 3 : 0) + 4 * z()).toFixed(1), diabetes: sick ? 1 : 0 }; });
+t('random numbers inside groups are found', () => { const r = G.inspect(clouds()); a.equal(r.verdict, 'Some columns look generated'); a.deepEqual(G.randomColumns(clouds()), { names: ['sugar', 'hba1c'], held: 'diabetes' }); });
+t('impossible blood pressures are counted', () => { const x = table(600, i => ({ SystolicBP: i < 30 ? 80 : 120, DiastolicBP: 80 })); a.deepEqual(G.impossible(x).map(q => [q.off, q.both]), [[30, 600]]); });
