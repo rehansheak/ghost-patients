@@ -97,6 +97,10 @@ The Alzheimer's file in the example isn't a new catch. Its own Kaggle page says 
 
 Ganev and colleagues showed that SMOTE rows can be told apart by their geometry ([SMOTE and Mirrors](https://arxiv.org/abs/2510.15083), ICLR 2026), as a privacy attack. This tool uses the same fact for a different job: checking one unknown file, including files whose whole-number columns were chopped. The R package [integrity](https://cran.r-project.org/package=integrity) checks clinical trial data. For trials there is also the [IPD Integrity Tool](https://doi.org/10.1002/jrsm.1738), a 31-item checklist, and [INSPECT-IPD](https://www.medrxiv.org/content/10.64898/2026.02.06.26345217v1.full), which is still being developed. Those are made for experts looking at randomised trials. This one is for a loose table that somebody found online.
 
+Machine-learning researchers are working on a wider version of the question: can you tell that any table is synthetic, with nothing to compare it to? [Kindji and colleagues](https://arxiv.org/abs/2503.01937) trained detectors on 14 public tables. On tables the detectors had never seen, the best one was only a little better than guessing. A [2025 study](https://www.researchgate.net/publication/391115615_Exploring_Detection_Methods_for_Synthetic_Medical_Datasets_Created_With_a_Large_Language_Model) (abstract only) looked for signs of made-up medical datasets written by GPT-4 and built a chatbot to score them.
+
+So the idea is not new. What seems uncommon is a small open tool for one health table that uses medical facts, asks about the source and publishes its misses.
+
 ## What to do with a result
 
 Treat it as a reason to ask the person who posted the data where, when and by whom it was collected. It is not proof of misconduct. Many made-up tables are honest teaching material that somebody else later mistook for patients.
