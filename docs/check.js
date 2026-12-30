@@ -177,12 +177,13 @@ const Ghost = (() => {
     "cell size (MCV)": /^mcv$|mean corpuscular volume|787-2|lbxmcvsi/i,
     "creatinine": /^(serum.?)?creatinine|^sc$|2160-0|lbxscr$/i,
     "urea": /^bun|blood.?urea|^bu$|urea.?nitrogen|3094-0|lbxsbu$/i };
-  const LINKS = [["upper blood pressure", "lower blood pressure", 0.15], ["height", "weight", 0.17], ["weight", "BMI", 0.33], ["waist", "BMI", 0.33], ["waist", "weight", 0.38], ["total cholesterol", "LDL", 0.45], ["triglycerides", "HDL", -0.22], ["blood sugar", "HbA1c", 0.16], ["AST", "ALT", 0.35], ["hemoglobin", "hematocrit", 0.47], ["hemoglobin", "red cells", 0.28], ["creatinine", "urea", 0.16]], BROKEN = 2;
+  const LINKS = [["upper blood pressure", "lower blood pressure", 0.15], ["height", "weight", 0.17], ["weight", "BMI", 0.33], ["waist", "BMI", 0.33], ["waist", "weight", 0.38], ["total cholesterol", "LDL", 0.45], ["triglycerides", "HDL", -0.22], ["blood sugar", "HbA1c", 0.16], ["AST", "ALT", 0.35], ["hemoglobin", "hematocrit", 0.47], ["hemoglobin", "red cells", 0.28], ["creatinine", "urea", 0.16]], BROKEN = 2, SIZES = { height: 250, weight: 700 };
   function recognize(t) {
     const out = {}, taken = new Set();
     for (const what in MEASURES) for (const c of t.columns) {
       if (taken.has(c) || !MEASURES[what].test(c.name.trim())) continue;
       const x = c.cells.map(v => { const n = v === null ? NaN : asNumber(v); return n > 0 ? n : NaN; }), ok = x.filter(v => !Number.isNaN(v));
+      if (SIZES[what] && ok.length && ok.sort((a, b) => a - b)[Math.floor(.95 * (ok.length - 1))] > SIZES[what]) continue;   // survey weights are not body weights
       if (ok.length >= MIN_ROWS && new Set(ok).size >= 10) { out[what] = x; taken.add(c); break; }
     }
     return out;

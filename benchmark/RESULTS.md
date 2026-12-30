@@ -100,6 +100,48 @@ The three misses were built by careful tools. Synthea simulates whole lives, one
 
 **Two smaller fixes.** The tool now counts people whose blood pressure numbers are upside down or whose BMI doesn't match their height and weight. Real tables have typing slips too (the 70,000-person heart table has 1,236), so this never accuses on its own. And it used to say "0% copied rows" for a table with few columns without having looked. The maternal health table is 55% copies, and it now says so.
 
+## Round four: asking for links that every body has
+
+Round three missed Synthea because its patients have plenty of links. So the new check doesn't count links. It looks for specific ones. Hemoglobin is what fills red blood cells, so hematocrit has to follow it. In 10,739 American adults the two move together almost perfectly (0.97). In the Synthea stroke table it's 0.10.
+
+There are 12 such links, plus two formulas (LDL and cell size are worked out from other columns). Each limit is **half of the weakest link found in any group** of that survey, by sex, age, diabetes or obesity. `links.py` works them out. Ten of the 858 ordinary tables have columns it can check, and none of their 14 links came out broken.
+
+I committed the finished check and a list of nine new tables together ([26bc7b9](https://github.com/sheakrehan02-pixel/ghost-patients/commit/26bc7b9)), then ran them once.
+
+| Table | Its page says | Verdict |
+|---|---|---|
+| Full body heart checkup (3,000) | Synthetic, built to keep the real links | **Look closer.** Triglycerides and HDL ignore each other (-0.03; real: -0.50) |
+| Healthcare warehouse (5,000) | Synthetic | Looks generated |
+| Synthea, 13 columns (2,859) | Synthetic | Looks generated |
+| Pregnancy blood clotting (300) | Synthetic, from a small real group | **No sign found (missed)** |
+| Heart and kidney survey, NHANES (2,023) | Real | **Doesn't add up medically (false alarm)** |
+| Emergency room blood counts, Italy (11,052) | Real | No sign found |
+| Anemia, Lucknow (374) | Real | No sign found |
+| Anemia (15,300) | Doesn't say | No sign found |
+| Blood health (486) | Doesn't say | Looks generated |
+
+**Good:** three of four synthetic tables caught. The first one is the best catch so far. Its makers wrote that they kept the real links, and the old version would have passed it.
+
+**Bad:** it accused a real CDC survey. That table has a column called `weight`, which isn't body weight. It's the number of Americans each person stands for. The tool now skips a "weight" that no human could have. That fix came **after** the test, so the false alarm stays in the count.
+
+**All locked rounds together, as they came out on the day:** 4 of 10 synthetic tables caught, and 1 of 12 real ones accused. Today's version also catches both Synthea tables from round three, but it was built after seeing them.
+
+## How careful does a fake have to be?
+
+`careful_fakes.py` takes eight real tables and copies each one four ways. Every copy uses only real values, so no single number looks odd.
+
+| How the fake was made | Accused, of 8 |
+|---|---:|
+| The real table | 0 |
+| 1. Each column shuffled on its own | 8 |
+| 2. Shuffled inside each diagnosis | 6 |
+| 3. Keeping the strength of every pair (Gaussian copula) | 1 |
+| 4. Learned from the real table (decision trees) | **0** |
+
+I had already used some of these eight tables while building the tool, so read this as a picture and not as a score.
+
+**This is the wall.** Once software has learned the links from real patients, these checks have nothing left to find. The one thing a careful fake can't have is a hospital that says "yes, those are our patients." So the tool now asks six questions about the source too, and a table nobody will put their name to is rated high risk however good it looks.
+
 ## Blended rows
 
 Five real tables, padded with `imbalanced-learn` 0.14.2 (seed 0). Each number is the share of 200 sampled rows that the check called invented. 5% raises the flag.
@@ -132,7 +174,7 @@ Pima is hard because only two of its eight columns have decimals, so there is li
 
 ## What it cannot see
 
-- **Fakes with links built in.** All 12 labelled simulations in Rdatasets got through, and so did five of the six declared ones in rounds two and three.
+- **Fakes with links built in.** All 12 labelled simulations in Rdatasets got through, and so did six of the ten declared ones in the locked rounds.
 - **Random numbers that aren't spread evenly.** The new check wants flat columns. Bell-shaped numbers drawn at random inside each group still pass.
 - **Copies of real data with noise added.** `tests/test_checks.py` keeps this blind spot as a test.
 - **Padding that was rounded** to one or two decimals, or made by a method other than straight-line blending.

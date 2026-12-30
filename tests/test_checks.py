@@ -203,3 +203,11 @@ def test_risk_needs_a_name_even_when_the_numbers_are_perfect():
     assert risk("No sign found", everything | {"who": False})[0] == "High"
     assert risk("No sign found", everything | {"how": False, "paper": False})[0] == "Medium"
     assert risk("Looks generated", everything)[0] == "High"
+
+
+def test_survey_weight_is_not_body_weight():
+    """Round four: a real CDC table was accused because its "weight" column counts the people each person stands for."""
+    r = np.random.default_rng(2)
+    bmi = r.normal(28, 5, 1000)
+    assert "weight" not in recognize(pd.DataFrame({"weight": r.uniform(5_000, 200_000, 1000), "BMI": bmi}))
+    assert "weight" in recognize(pd.DataFrame({"weight": bmi * 2.9, "BMI": bmi}))

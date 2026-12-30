@@ -1,10 +1,10 @@
 table,rows,page_says,where_it_says_so,copy,file,verdict
-Full body heart checkup,3000,synthetic,"README says synthetic, built from risk formulas to keep the real links",https://github.com/xDukeSB/FinalHeartDisease,full_body_heart_checkup_synthetic_3000.csv,
-Healthcare warehouse,5000,synthetic,README says every vital sign was generated,https://github.com/KLUsandeep/healthcare-analytics-data-warehouse,"datasets/*.csv, first visit of each person",
-"Synthea, 13 columns",2859,synthetic,README says Synthea and Faker,https://github.com/Alex-Nettekoven/Data-Lakehouse-HealthCare,synthea_data/patient_data_bq.csv,
-Pregnancy blood clotting,300,synthetic,Made by a published generator from a small real group,https://github.com/varnerlab/SA-generation-legacy-dataset-paper,_cache/data/synthetic_healthy_cohort.csv,
-"Heart and kidney survey, NHANES 2017-2018",2023,real,CDC national survey,https://github.com/soheleeedu/unsupervised-cardiometabolic-phenotypes-kidney-dysfunction,nhanes_master_analytic_dataset_N2023.csv,
-"Emergency room blood counts, Italy",11052,real,"Hospital records, https://doi.org/10.5061/dryad.dncjsxm5g",https://github.com/PanciSaigo233/Applied-statistics-proj,dataset.csv,
-"Anemia, Lucknow",364,real,"Diagnostic center in Lucknow, India, 2020",https://github.com/akshit113/Anemia-Diagnosis,dataset/data.csv,
-"Anemia, 15,300 people",15300,doesn't say,"Kaggle upload, no origin in this copy",https://github.com/ashraf699/Anemia-iron-deficiency-screening,data/anemia_dataset.csv,
-Blood health,486,doesn't say,"Kaggle upload, no origin in this copy",https://github.com/faizan1343/Blood-Disease-Prediction,blood_samples_dataset_test.csv,
+Full body heart checkup,3000,synthetic,"README says synthetic, built from risk formulas to keep the real links",https://github.com/xDukeSB/FinalHeartDisease,full_body_heart_checkup_synthetic_3000.csv,Look closer
+Healthcare warehouse,5000,synthetic,README says every vital sign was generated,https://github.com/KLUsandeep/healthcare-analytics-data-warehouse,"datasets/*.csv, first visit of each person",Looks generated
+"Synthea, 13 columns",2859,synthetic,README says Synthea and Faker,https://github.com/Alex-Nettekoven/Data-Lakehouse-HealthCare,synthea_data/patient_data_bq.csv,Looks generated
+Pregnancy blood clotting,300,synthetic,Made by a published generator from a small real group,https://github.com/varnerlab/SA-generation-legacy-dataset-paper,_cache/data/synthetic_healthy_cohort.csv,No sign found
+"Heart and kidney survey, NHANES 2017-2018",2023,real,CDC national survey,https://github.com/soheleeedu/unsupervised-cardiometabolic-phenotypes-kidney-dysfunction,nhanes_master_analytic_dataset_N2023.csv,"Doesn't add up medically (false alarm, fixed after)"
+"Emergency room blood counts, Italy",11052,real,"Hospital records, https://doi.org/10.5061/dryad.dncjsxm5g",https://github.com/PanciSaigo233/Applied-statistics-proj,dataset.csv,No sign found
+"Anemia, Lucknow",374,real,"Diagnostic center in Lucknow, India, 2020",https://github.com/akshit113/Anemia-Diagnosis,dataset/data.csv,No sign found
+"Anemia, 15,300 people",15300,doesn't say,"Kaggle upload, no origin in this copy",https://github.com/ashraf699/Anemia-iron-deficiency-screening,data/anemia_dataset.csv,No sign found
+Blood health,486,doesn't say,"Kaggle upload, no origin in this copy",https://github.com/faizan1343/Blood-Disease-Prediction,blood_samples_dataset_test.csv,Looks generated

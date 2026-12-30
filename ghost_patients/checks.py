@@ -237,6 +237,9 @@ LINKS = [("upper blood pressure", "lower blood pressure", .15), ("height", "weig
          ("AST", "ALT", .35), ("hemoglobin", "hematocrit", .47), ("hemoglobin", "red cells", .28), ("creatinine", "urea", .16)]
 
 
+SIZES = {"height": 250, "weight": 700}     # centimeters or inches, kilograms or pounds
+
+
 def recognize(table: pd.DataFrame) -> dict[str, pd.Series]:
     """The columns whose meaning is clear from their name."""
     out, taken = {}, set()
@@ -245,6 +248,8 @@ def recognize(table: pd.DataFrame) -> dict[str, pd.Series]:
             if name not in taken and re.search(pattern, str(name).strip(), re.I):
                 x = pd.to_numeric(table[name], errors="coerce")
                 x = x.where(x > 0)
+                if what in SIZES and x.quantile(.95) > SIZES[what]:
+                    continue        # surveys also have a column called weight: how many people each person stands for
                 if x.notna().sum() >= MIN_ROWS and x.nunique() >= 10:
                     out[what] = x
                     taken.add(name)
