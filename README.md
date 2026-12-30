@@ -8,7 +8,7 @@ In real people, blood pressure rises with age. If somebody fills in each column 
 
 It matters because people train medical models on these files. In 2026, [Gibson, White and Barnett](https://doi.org/10.1186/s12916-026-04981-y) traced two datasets of doubtful origin into 125 published prediction models.
 
-**It only catches careless fakes.** On ten new health tables it missed both that say they are synthetic. [What happened and why](benchmark/RESULTS.md#round-two-ten-tables-it-had-never-seen).
+**It only catches careless fakes.** On 18 health tables listed before testing, it caught one of the six that say they are synthetic and accused none of the nine described as real. [What happened and why](benchmark/RESULTS.md#round-three-a-new-check-then-eight-more-tables).
 
 ## Use it
 
@@ -38,13 +38,21 @@ Bodies are connected. Older people have higher blood pressure, and heavier peopl
 | Fewer than 5% of column pairs are related | Strong |
 | 5% or more of rows sit exactly between two other rows | Strong |
 | Most measurements are flat instead of bell-shaped or skewed | Strong |
+| Two or more measurements look like random numbers, even among similar people | Strong |
 | Categories have the same number of people in every group | Note only |
 | Most measurements carry six or more decimals | Note only |
 | 30% or more of rows are copies | Note only |
+| Blood pressure upside down, or BMI that doesn't match height and weight | Note only |
 
 A table with fewer than six comparable column pairs gets "Not enough columns to tell".
 
-"Looks generated" needs the first sign and one more. A strong sign alone gives "Look closer".
+"Looks generated" needs the first sign and one more. A strong sign alone gives "Look closer", except that padding and random columns get verdicts of their own.
+
+## Looking inside groups
+
+A lazy fake can still look linked. Give everyone with diabetes higher numbers, draw each number at random, and blood sugar and HbA1c seem to rise together. They only do so because sick people sit in one cloud and healthy people in another. Inside each cloud there is nothing.
+
+So the tool holds one category still and looks again. A popular Kaggle table of 100,000 patients passes the first check easily, with 67% of its columns related. Among people with the same diabetes status, its blood sugar and HbA1c have nothing to do with each other or with anything else.
 
 ## Invented rows inside a real table
 
@@ -54,7 +62,7 @@ This matters most when padding happens before the data is split for testing. The
 
 ## How well it works
 
-**It rarely accuses honest data.** On 846 tables from 93 R packages, it said "Looks generated" once and "Look closer" six times. The loud mistake was a rapeseed field trial, a planned experiment where columns are meant to be unrelated.
+**It rarely accuses honest data.** On 846 tables from 93 R packages, it said "Looks generated" once, "Some columns look generated" twice and "Look closer" six times. The loud mistake was a rapeseed field trial, a planned experiment where columns are meant to be unrelated. One of the other two turned out to be [fictional](benchmark/RESULTS.md#tables-that-should-pass).
 
 **It finds padding and measures it.** I padded five real medical tables with the standard library's three methods. All 15 were caught. In the Framingham data, 41% of rows were invented and the tool said 39%. On 586 ordinary tables that it could judge, it raised no false alarm.
 
@@ -62,7 +70,7 @@ This matters most when padding happens before the data is split for testing. The
 
 **Rounding hides it.** At three decimals it still caught 9 of the 15. At one decimal it caught only two.
 
-**It only catches careless fakes.** It flagged all four of the Kaggle health tables here whose columns were filled separately. It missed all 12 tables in the same R collection that are labelled simulated or fake, because their authors built the links in on purpose. In a second round of ten new health tables, listed before testing, it accused none of the five described as real, but missed both that say they are synthetic and two more that look generated when you read them by hand. It also misses the stroke dataset questioned in the paper above.
+**It only catches careless fakes.** It flagged all four of the Kaggle health tables here whose columns were filled separately. It missed all 12 tables in the same R collection that are labelled simulated or fake, because their authors built the links in on purpose. Two more rounds of new health tables were listed before testing. It accused none of the nine described as real and missed five of the six that say they are synthetic. After round two I added the look inside groups, which now flags two tables it had passed, but it was built on those two and hasn't yet caught one it had never seen. It also misses the stroke dataset questioned in the paper above.
 
 So "No sign found" is not a certificate. Details and every miss are in [benchmark/RESULTS.md](benchmark/RESULTS.md).
 

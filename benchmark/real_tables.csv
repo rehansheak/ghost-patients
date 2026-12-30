@@ -42,7 +42,7 @@ agridat,ars.earlywhitecorn96,Multi-environment trial of early white food corn,54
 agridat,australia.soybean,Multi-environment trial of soybean in Australia,464,No sign found,Equal groups,0.9444
 agridat,bailey.cotton.uniformity,Uniformity trial of cotton in Egypt,794,No sign found,,0.7
 agridat,barrero.maize,Multi-environment trial of maize in Texas.,14568,No sign found,,0.8
-agridat,beall.webworms,"Counts of webworms in a beet field, with insecticide treatments.",1300,No sign found,Equal groups,0.6667
+agridat,beall.webworms,"Counts of webworms in a beet field, with insecticide treatments.",1300,Some columns look generated,Equal groups; Random columns,0.6667
 agridat,belamkar.augmented,Multi-environment trial of wheat with Augmented design,2700,No sign found,,0.5357
 agridat,besag.met,"Multi-environment trial of corn, incomplete-block design",1188,No sign found,Equal groups,0.3333
 agridat,bose.multi.uniformity,"Uniformity trials of barley, wheat, lentils",1170,No sign found,,0.5
@@ -479,7 +479,7 @@ mlmRev,Socatt,Social Attitudes Survey,1056,No sign found,,0.5556
 mlmRev,star,Student Teacher Achievement Ratio (STAR) project data,26796,Look closer,Flat measurements,0.5515
 modeldata,ad_data,Alzheimer's disease data,333,No sign found,Endless decimals,0.418
 modeldata,ames,Ames Housing Data,2930,No sign found,,0.8232
-modeldata,attrition,Job attrition,1470,No sign found,,0.1747
+modeldata,attrition,Job attrition,1470,Some columns look generated,Random columns,0.1747
 modeldata,biomass,Biomass data,536,No sign found,,0.7143
 modeldata,car_prices,Kelly Blue Book resale data for 2005 model year GM cars,804,No sign found,Copied rows,0.6985
 modeldata,cat_adoption,Cat Adoption,2257,No sign found,,0.2316

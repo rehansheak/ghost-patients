@@ -7,10 +7,13 @@
 | Verdict | Tables | Share |
 |---|---:|---:|
 | Looks generated | 1 | 0.1% |
+| Some columns look generated | 2 | 0.2% |
 | Look closer | 6 | 0.7% |
-| No sign found | 839 | 99.2% |
+| No sign found | 837 | 98.9% |
 
-The seven are a rapeseed field trial, class sizes in Tennessee (STAR), food delivery times, two tables of US births per day, childhood cancer in Portugal and an energy survey. The verdict for every table is in `real_tables.csv`. Titles do not always admit that data is simulated, so a few of the 846 may not be real.
+The table that "looks generated" and the six to "look closer" at are a rapeseed field trial, class sizes in Tennessee (STAR), food delivery times, two tables of US births per day, childhood cancer in Portugal and an energy survey. The verdict for every table is in `real_tables.csv`. Titles do not always admit that data is simulated, so a few of the 846 may not be real.
+
+**That happened once.** The two "some columns" tables are a beet field laid out in rows and columns, which is a false alarm, and `attrition`, a table of 1,470 employees whose title says nothing. Its [help page](https://github.com/vincentarelbundock/Rdatasets/blob/master/doc/modeldata/attrition.html) quotes IBM calling it "a fictional data set". The check picked out the daily and hourly pay rates.
 
 **These numbers are a little flattering.** I set the cut-offs while looking at these tables. I also demoted three signs to notes after seeing them fire on honest data.
 
@@ -55,6 +58,8 @@ The list, and what each page claims, was committed before anything was run ([a43
 | Student depression (27,901) | No source | 30% | No sign found | Can't tell |
 | Gym members (973) | No source | 37% | **No sign found** | **Heart rates look generated** |
 
+*This is how the tool did on the day, before it could look inside groups. For what changed, see round three.*
+
 So the tool accused none of the five tables described as real, and it missed both that are declared synthetic. Ten out of ten came back "No sign found". That is a much worse score than round one, where four Kaggle tables were filled in one column at a time.
 
 I could not open the Kaggle pages from the machine that ran this. Rows and columns match the sizes quoted elsewhere for each table, but nobody has compared the files with the Kaggle downloads byte for byte.
@@ -70,7 +75,30 @@ Overall the two columns do look related (0.17), because people with diabetes get
 
 **The gym table.** Resting, average and highest heart rate have nothing to do with each other or with age (every correlation is between -0.04 and 0.06). All of them are spread flat between two limits, and 28 people have an average heart rate as high as their highest. Its other columns are linked, so the table as a whole passes.
 
-**What would help most:** look inside groups. Split a table by each category, then ask whether the measurements are still related among people in the same group. The diabetes table falls apart the moment you do that. It needs testing on the 846 ordinary tables first, because a real table with a small group could look unrelated by luck.
+## Round three: a new check, then eight more tables
+
+Round two showed what was missing, so I built it. The new check holds one category still, such as diabetes yes or no, and looks at people who share it. A measurement counts as random when it is spread evenly over its values and unrelated to every other column. Two such measurements raise "Some columns look generated".
+
+It now flags the diabetes table (HbA1c and blood sugar) and the gym table (age, highest and resting heart rate). **That proves little, because I built it while looking at those two.** So I committed a new list and the finished check together ([3cf9bc4](https://github.com/sheakrehan02-pixel/ghost-patients/commit/3cf9bc4)), then ran it once. Nothing was changed afterwards. The list is in `round_three.csv`.
+
+| Table | Its page says | Pairs related | Verdict |
+|---|---|---:|---|
+| Diabetes health data (1,879) | Synthetic | 0% | Looks generated |
+| Heart disease, Kaggle S6E2 (630,000) | Synthetic | 57% | **No sign found (missed)** |
+| Synthea stroke patients (16,055) | Synthetic | 33% | **No sign found (missed)** |
+| Synthea lung cancer patients (4,221) | Synthetic | 64% | **No sign found (missed)** |
+| Diabetes in 130 US hospitals (101,766) | Real | 19% | No sign found |
+| Kidney stones, NHANES (9,208) | Real | 34% | No sign found |
+| Chronic kidney disease (400) | Real | 84% | No sign found |
+| National Poll on Healthy Aging (714) | Real | 29% | No sign found |
+
+One of four synthetic tables caught, and none of four real ones accused. The one it caught would have been caught before too, so **the new check has not yet found anything on a table nobody had looked at.** No table in this round has two random clouds in it, which is the one thing it was built for.
+
+The three misses were built by careful tools. Synthea simulates whole lives, one illness leading to the next. The Kaggle table came from a model trained on real patients. Their links are there because somebody put them there, and a checker that looks for missing links has nothing to find.
+
+**An idea that failed.** A model trained on a small table might copy its bumps: lots of people with a cholesterol of 234, few with 235. I measured bumps between neighbouring values. Real tables turned out to be just as bumpy, because people round, ages repeat and working hours cluster at 40. I threw it out.
+
+**Two smaller fixes.** The tool now counts people whose blood pressure numbers are upside down or whose BMI doesn't match their height and weight. Real tables have typing slips too (the 70,000-person heart table has 1,236), so this never accuses on its own. And it used to say "0% copied rows" for a table with few columns without having looked. The maternal health table is 55% copies, and it now says so.
 
 ## Blended rows
 
@@ -104,8 +132,8 @@ Pima is hard because only two of its eight columns have decimals, so there is li
 
 ## What it cannot see
 
-- **Fakes with links built in.** All 12 labelled simulations in Rdatasets got through, and so did both declared ones in round two.
-- **Links that only exist between groups.** See the diabetes table above.
+- **Fakes with links built in.** All 12 labelled simulations in Rdatasets got through, and so did five of the six declared ones in rounds two and three.
+- **Random numbers that aren't spread evenly.** The new check wants flat columns. Bell-shaped numbers drawn at random inside each group still pass.
 - **Copies of real data with noise added.** `tests/test_checks.py` keeps this blind spot as a test.
 - **Padding that was rounded** to one or two decimals, or made by a method other than straight-line blending.
 - **Planned experiments.** A balanced design has unrelated columns on purpose.

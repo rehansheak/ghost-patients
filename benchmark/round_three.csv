@@ -1,9 +1,9 @@
 table,rows,columns,page_says,where_it_says_so,copy,file,verdict
-Diabetes health data,1879,46,synthetic,Described as a synthetic dataset by Rabie El Kharoua (https://rstudio-pubs-static.s3.amazonaws.com/1346689_8d4026dcd8c24795886ffaa3f3aafafa.html),https://github.com/itancio/diabetesclassification,diabetes_data.csv,
-Heart disease (Kaggle Playground S6E2),630000,,synthetic,"Made by a deep learning model, says a contestant's write-up (https://shotoweb.vercel.app/post/predict-heart-disease-playground-series-s6e2)",https://github.com/mohan13krishna/Predicting-Heart-Disease,train.csv,
-Synthea stroke patients,,,synthetic,"Made by the Synthea patient simulator, says the README",https://github.com/lhs-open/synthetic-data,stroke-risk/synthea-pt30k-stroke-ml-table-sel.csv,
-Synthea lung cancer patients,,,synthetic,"Made by the Synthea patient simulator, says the README",https://github.com/lhs-open/synthetic-data,lung-cancer-risk/synthea-pt30k-lc-data-sel.csv,
-Diabetes in 130 US hospitals,101766,50,real,Hospital records 1999-2008 (https://archive.ics.uci.edu/dataset/296),https://github.com/swengzju/Predicting-Diabetes-Patient-Readmission,diabetic_data.csv,
-"Kidney stones, NHANES 2017-2020",,,real,"CDC national survey, says the README",https://github.com/pvcodes/Kidney-Stone-Risk-Prediction-Research,data/merged_data_clean.csv,
-Chronic kidney disease,400,26,real,Collected at a hospital over about two months (https://archive.ics.uci.edu/dataset/336),https://github.com/suhasjadhav264/CKD-Prediction-using-Machine-Learning-Techniques,kidney_disease.csv,
-National Poll on Healthy Aging,714,15,real,University of Michigan poll of older adults,https://github.com/BhargaviU2004/ML,NPHA.csv,
+Diabetes health data,1879,46,synthetic,Described as a synthetic dataset by Rabie El Kharoua (https://rstudio-pubs-static.s3.amazonaws.com/1346689_8d4026dcd8c24795886ffaa3f3aafafa.html),https://github.com/itancio/diabetesclassification,diabetes_data.csv,Looks generated
+Heart disease (Kaggle Playground S6E2),630000,15,synthetic,"Made by a deep learning model, says a contestant's write-up (https://shotoweb.vercel.app/post/predict-heart-disease-playground-series-s6e2)",https://github.com/mohan13krishna/Predicting-Heart-Disease,train.csv,No sign found
+Synthea stroke patients,16055,799,synthetic,"Made by the Synthea patient simulator, says the README",https://github.com/lhs-open/synthetic-data,stroke-risk/synthea-pt30k-stroke-ml-table-sel.csv,No sign found
+Synthea lung cancer patients,4221,771,synthetic,"Made by the Synthea patient simulator, says the README",https://github.com/lhs-open/synthetic-data,lung-cancer-risk/synthea-pt30k-lc-data-sel.csv,No sign found
+Diabetes in 130 US hospitals,101766,50,real,Hospital records 1999-2008 (https://archive.ics.uci.edu/dataset/296),https://github.com/swengzju/Predicting-Diabetes-Patient-Readmission,diabetic_data.csv,No sign found
+"Kidney stones, NHANES 2017-2020",9208,146,real,"CDC national survey, says the README",https://github.com/pvcodes/Kidney-Stone-Risk-Prediction-Research,data/merged_data_clean.csv,No sign found
+Chronic kidney disease,400,26,real,Collected at a hospital over about two months (https://archive.ics.uci.edu/dataset/336),https://github.com/suhasjadhav264/CKD-Prediction-using-Machine-Learning-Techniques,kidney_disease.csv,No sign found
+National Poll on Healthy Aging,714,15,real,University of Michigan poll of older adults,https://github.com/BhargaviU2004/ML,NPHA.csv,No sign found
