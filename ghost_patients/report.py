@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .checks import (DEEP_MIN, MIN_ROWS, Finding, blended_rows, endless_decimals, even_groups, flat_measurements,
+from .checks import (DEEP_MIN, MIN_ROWS, Finding, blended_rows, body_links, endless_decimals, even_groups, flat_measurements,
                      impossible, linked_pairs, prepare, random_columns, repeated_rows)
 
 # Cut-offs were set by hand while looking at the real tables in benchmark/, so the
@@ -16,6 +16,7 @@ BLENDED = 0.05
 # Equal groups, long decimals, copied rows and impossible values turn up in plenty of honest tables
 # (designed experiments, averages, surveys, typing slips), so on their own they are only notes.
 STRONG = {"Nothing is related", "Flat measurements"}
+BROKEN = 2          # one known link can break for a real reason. Two is a sign that these are not bodies.
 RANDOM = 2          # one random-looking column can be a day of the month or a row number. Two is a sign.
 FEW_COLUMNS = 8     # with fewer columns than this, two different people can match by luck
 IMPOSSIBLE = .01
@@ -49,6 +50,11 @@ def inspect(table: pd.DataFrame) -> list[Finding]:
         where = f" among people with the same {held}" if held else ""
         text = f"{len(odd)} of {n_m} measurements look like random numbers{where}: spread evenly, and unrelated to every other column."
         out.append(Finding("Random columns", len(odd) / n_m, n_m, len(odd) >= RANDOM, text, odd))
+    known = body_links(table)
+    if known:
+        broken = [f"{name} ({r:.2f})" for name, r, _, bad in known if bad]
+        text = f"{len(broken)} of {len(known)} links that every real body has are missing here."
+        out.append(Finding("Medical links", len(broken) / len(known), len(known), bool(broken), text, broken))
     copies, compared = repeated_rows(table)
     text = f"{copies:.0%} of rows repeat an earlier row once ID columns are ignored."
     if copies >= MANY_COPIES and compared < FEW_COLUMNS:
@@ -74,11 +80,13 @@ def verdict(findings: list[Finding], rows: int) -> str:
     signs = {f.check for f in findings if f.flagged}
     if "Nothing is related" in signs and len(signs) >= 2:
         return "Looks generated"
+    if any(f.check == "Medical links" and len(f.columns) >= BROKEN for f in findings):
+        return "Doesn't add up medically"
     if "Blended rows" in signs:
         return "Padded with invented rows"
     if "Random columns" in signs:
         return "Some columns look generated"
-    if signs & STRONG:
+    if signs & (STRONG | {"Medical links"}):
         return "Look closer"
     if not any(f.check == "Nothing is related" for f in findings):
         return "Not enough columns to tell"

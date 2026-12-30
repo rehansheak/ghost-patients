@@ -16,3 +16,11 @@ t('honest rows are not called blended', () => a.equal(G.blended(real()).share, 0
 const clouds = () => table(4000, () => { const sick = rnd() < .3; return { sugar: 80 + 10 * Math.floor(18 * rnd()) + (sick ? 60 : 0), hba1c: ((sick ? 5.7 : 3.5) + .1 * Math.floor(30 * rnd())).toFixed(1), age: (50 + (sick ? 10 : 0) + 12 * z()).toFixed(0), bmi: (27 + (sick ? 3 : 0) + 4 * z()).toFixed(1), diabetes: sick ? 1 : 0 }; });
 t('random numbers inside groups are found', () => { const r = G.inspect(clouds()); a.equal(r.verdict, 'Some columns look generated'); a.deepEqual(G.randomColumns(clouds()), { names: ['sugar', 'hba1c'], held: 'diabetes' }); });
 t('impossible blood pressures are counted', () => { const x = table(600, i => ({ SystolicBP: i < 30 ? 80 : 120, DiastolicBP: 80 })); a.deepEqual(G.impossible(x).map(q => [q.off, q.both]), [[30, 600]]); });
+
+t('blood results that ignore each other are caught', () => {
+  const make = real => table(1500, () => { const hb = 14 + 1.5 * z(), other = real ? hb : 14 + 1.5 * z(), hdl = 52 + 12 * z(), ldl = 120 + 30 * z(), tg = Math.exp(4.8 + .4 * z()), tc = real ? ldl + hdl + tg / 5 : 200 + 35 * z(); return { Hemoglobin: hb.toFixed(1), Hematocrit: (3 * other + .8 * z()).toFixed(1), LDL: ldl.toFixed(0), HDL: hdl.toFixed(0), Triglycerides: tg.toFixed(0), 'Total Cholesterol': tc.toFixed(0) }; });
+  const broken = x => G.bodyLinks(x).filter(q => q.broken).map(q => q.name);
+  a.ok(!broken(make(true)).includes('hemoglobin and hematocrit')); a.ok(!broken(make(true)).includes('total cholesterol and LDL'));
+  for (const n of ['hemoglobin and hematocrit', 'total cholesterol and LDL', 'LDL and the formula it comes from']) a.ok(broken(make(false)).includes(n), n);
+});
+t('no named source is always high risk', () => { a.equal(G.risk('No sign found', { when: true, how: true, permission: true, paper: true, original: true })[0], 'High'); });

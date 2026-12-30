@@ -155,6 +155,64 @@ const Ghost = (() => {
     if (H && W && B) { const s = H.filter(v => !Number.isNaN(v)).sort((a, b) => a - b), mid = s[s.length >> 1]; if (mid > 1 && mid < 250) { const k = mid > 3 ? 100 : 1; add([H.map(v => v > 0 ? v : NaN), W, B], i => Math.abs(W[i] / (H[i] / k) ** 2 - B[i]) > 2, 'have a BMI that does not match their height and weight'); } }
     return out;
   }
+  // Links a real body can't help having. Names and limits are the same as in checks.py, where they are explained.
+  const MEASURES = {
+    "upper blood pressure": /systolic|sys_?bp|\bsbp|^ap_hi$|^sys$|8480-6/i,
+    "lower blood pressure": /diastolic|dia_?bp|\bdbp|^ap_lo$|^dia$|8462-4/i,
+    "height": /^height|8302-2|bmxht$/i,
+    "weight": /^weight|29463-7|bmxwt$/i,
+    "BMI": /^bmi$|bmxbmi|39156-5|body.?mass/i,
+    "waist": /^waist(?!.?(to|hip|height))|bmxwaist/i,
+    "total cholesterol": /^(total.?)?chol(es(terol)?)?(.?total)?$|totchol|lbxtc$|2093-3/i,
+    "LDL": /^ldl|cholesterol.?ldl|ldl.?chol|18262-6|lbdldl$/i,
+    "HDL": /^hdl|cholesterol.?hdl|hdl.?chol|2085-9|lbdhdd$/i,
+    "triglycerides": /^triglycer|^trig$|2571-8|lbxtr$/i,
+    "blood sugar": /glucose|blood.?sugar|2339-0|lbxglu$/i,
+    "HbA1c": /a1c|glycohemo|4548-4|lbxgh$/i,
+    "AST": /^s?ast$|aspartate|\bsgot|lbxsassi|1920-8/i,
+    "ALT": /^s?alt$|alanine|alamine|\bsgpt|lbxsatsi|1742-6/i,
+    "hemoglobin": /^ha?emoglobin(_|$| )|^hgb$|^hb$|^hemo$|\b718-7|lbxhgb/i,
+    "hematocrit": /^ha?ematocrit|^hct$|^pcv$|4544-3|lbxhct/i,
+    "red cells": /^rbc$|^rc$|^red.?(blood.?)?cells?|789-8|lbxrbcsi/i,
+    "cell size (MCV)": /^mcv$|mean corpuscular volume|787-2|lbxmcvsi/i,
+    "creatinine": /^(serum.?)?creatinine|^sc$|2160-0|lbxscr$/i,
+    "urea": /^bun|blood.?urea|^bu$|urea.?nitrogen|3094-0|lbxsbu$/i };
+  const LINKS = [["upper blood pressure", "lower blood pressure", 0.15], ["height", "weight", 0.17], ["weight", "BMI", 0.33], ["waist", "BMI", 0.33], ["waist", "weight", 0.38], ["total cholesterol", "LDL", 0.45], ["triglycerides", "HDL", -0.22], ["blood sugar", "HbA1c", 0.16], ["AST", "ALT", 0.35], ["hemoglobin", "hematocrit", 0.47], ["hemoglobin", "red cells", 0.28], ["creatinine", "urea", 0.16]], BROKEN = 2;
+  function recognize(t) {
+    const out = {}, taken = new Set();
+    for (const what in MEASURES) for (const c of t.columns) {
+      if (taken.has(c) || !MEASURES[what].test(c.name.trim())) continue;
+      const x = c.cells.map(v => { const n = v === null ? NaN : asNumber(v); return n > 0 ? n : NaN; }), ok = x.filter(v => !Number.isNaN(v));
+      if (ok.length >= MIN_ROWS && new Set(ok).size >= 10) { out[what] = x; taken.add(c); break; }
+    }
+    return out;
+  }
+  function ranks(v) { const o = v.map((_, i) => i).sort((a, b) => v[a] - v[b]), r = new Float64Array(v.length); for (let i = 0; i < o.length;) { let j = i; while (j < o.length && v[o[j]] === v[o[i]]) j++; for (let k = i; k < j; k++) r[o[k]] = (i + j - 1) / 2; i = j; } return r; }
+  function rankCorrelation(a, b) { const p = ranks(a), q = ranks(b), m = (a.length - 1) / 2; let x = 0, y = 0, z = 0; for (let i = 0; i < p.length; i++) { x += (p[i] - m) * (q[i] - m); y += (p[i] - m) ** 2; z += (q[i] - m) ** 2; } return y && z ? x / Math.sqrt(y * z) : 0; }
+  function bodyLinks(t) {
+    const x = recognize(t), has = (...k) => k.every(w => x[w]), out = [];
+    const pairs = LINKS.filter(([a, b]) => has(a, b)).map(([a, b, limit]) => [`${a} and ${b}`, x[a], x[b], limit]);
+    if (has('total cholesterol', 'LDL', 'HDL', 'triglycerides')) pairs.push(['LDL and the formula it comes from', x.LDL, x.LDL.map((_, i) => x['total cholesterol'][i] - x.HDL[i] - x.triglycerides[i] / 5), .5]);
+    if (has('cell size (MCV)', 'hematocrit', 'red cells')) pairs.push(['MCV and the formula it comes from', x['cell size (MCV)'], x.hematocrit.map((v, i) => v / x['red cells'][i]), .5]);
+    for (const [name, a, b, limit] of pairs) {
+      const ok = a.map((_, i) => i).filter(i => !Number.isNaN(a[i]) && !Number.isNaN(b[i])); if (ok.length < MIN_ROWS) continue;
+      const r = rankCorrelation(ok.map(i => a[i]), ok.map(i => b[i]));
+      out.push({ name, r, n: ok.length, broken: Math.abs(limit) - r * Math.sign(limit) > 2.6 / Math.sqrt(ok.length) });
+    }
+    return out;
+  }
+
+  // Where did the table come from? Same rules as source.py.
+  const QUESTIONS = {"who": "Does it name the people or the hospital who collected it?", "when": "Does it say where and when the people were measured?", "how": "Does it say how each column was measured, with units?", "permission": "Does it mention an ethics approval, consent, or a public survey?", "paper": "Did the people who collected it write about it themselves? Papers that only used the file don't count.", "original": "Can you get to the original source, and not only a copy?"};
+  const BAD = new Set(["Doesn't add up medically", "Looks generated", "Padded with invented rows", "Some columns look generated"]);
+  function risk(verdict, answers) {
+    const no = Object.keys(QUESTIONS).filter(q => !answers[q]);
+    if (BAD.has(verdict)) return ['High', 'The numbers themselves have a problem. A good source can explain one, so ask them before you use it.'];
+    if (no.includes('who')) return ['High', 'Nobody is named, so there is nobody to ask. That matters more than how good the numbers look.'];
+    if (verdict === 'Look closer') return ['Medium', 'The numbers show one strong sign. The people who collected it should be able to explain it.'];
+    if (no.length >= 2) return ['Medium', `${no.length} of ${Object.keys(QUESTIONS).length} questions have no answer yet.`];
+    return ['Low', 'The numbers look normal and somebody stands behind them. Low is not zero: write to them if a lot depends on it.'];
+  }
   const endless = measured => measured.filter(c => { const x = c.x.filter(v => !Number.isNaN(v)); return x.length && x.filter(v => Math.abs(v - Math.round(v * 1e5) / 1e5) > 1e-9).length / x.length > .9; }).map(c => c.name);
 
   // Rows that sit exactly between two other rows: how SMOTE pads a small group. See blended_rows() in checks.py.
@@ -203,14 +261,15 @@ const Ghost = (() => {
     const ev = even(groups); if (ng >= 3) f.push({ check: 'Equal groups', flagged: ev.length >= 3 && ev.length / ng >= HALF, text: `${ev.length} of ${ng} categories have the same number of people in every group.`, columns: ev });
     const lo = endless(measured); if (nm >= 3) f.push({ check: 'Endless decimals', flagged: lo.length >= 3 && lo.length / nm >= HALF, text: `${lo.length} of ${nm} measurements carry six or more decimals.`, columns: lo });
     if (t.rows >= DEEP_MIN && nm >= 2) { const q = randomColumns(t); f.push({ check: 'Random columns', flagged: q.names.length >= RANDOM, text: `${q.names.length} of ${nm} measurements look like random numbers${q.held ? ` among people with the same ${q.held}` : ''}: spread evenly, and unrelated to every other column.`, columns: q.names }); }
+    const bl = bodyLinks(t), bad = bl.filter(q => q.broken); if (bl.length) f.push({ check: 'Medical links', flagged: bad.length > 0, text: `${bad.length} of ${bl.length} links that every real body has are missing here.`, columns: bad.map(q => `${q.name} (${q.r.toFixed(2)})`) });
     const cp = copies(t); f.push({ check: 'Copied rows', flagged: cp.share >= MANY_COPIES && cp.used >= FEW_COLUMNS, text: `${pct(cp.share)} of rows repeat an earlier row once ID columns are ignored.${cp.share >= MANY_COPIES && cp.used < FEW_COLUMNS ? ` With only ${cp.used} columns to compare, some of that can be luck.` : ''}` });
     for (const q of impossible(t)) f.push({ check: "Can't be true", flagged: q.off / q.both >= IMPOSSIBLE, text: `${q.off.toLocaleString('en-US')} of ${q.both.toLocaleString('en-US')} people ${q.text}.` });
     const mix = t.rows < MIN_ROWS ? { share: NaN } : blended(t), num = x => x.toLocaleString('en-US');
     if (!Number.isNaN(mix.share)) f.push({ check: 'Blended rows', flagged: mix.share >= .05, text: `${pct(mix.share)} of the rows tested sit exactly between two other rows.${mix.example ? ` Row ${num(mix.example.row)} is ${pct(mix.example.part)} of the way from row ${num(mix.example.one)} to row ${num(mix.example.two)} in every number.` : ''}` });
     const s = new Set(f.filter(x => x.flagged).map(x => x.check));
-    const verdict = t.rows < MIN_ROWS ? 'Too few rows to tell' : s.has('Nothing is related') && s.size >= 2 ? 'Looks generated' : s.has('Blended rows') ? 'Padded with invented rows' : s.has('Random columns') ? 'Some columns look generated' : s.has('Nothing is related') || s.has('Flat measurements') ? 'Look closer' : !enough ? 'Not enough columns to tell' : 'No sign found';
+    const verdict = t.rows < MIN_ROWS ? 'Too few rows to tell' : s.has('Nothing is related') && s.size >= 2 ? 'Looks generated' : bad.length >= BROKEN ? "Doesn't add up medically" : s.has('Blended rows') ? 'Padded with invented rows' : s.has('Random columns') ? 'Some columns look generated' : s.has('Nothing is related') || s.has('Flat measurements') || s.has('Medical links') ? 'Look closer' : !enough ? 'Not enough columns to tell' : 'No sign found';
     return { rows: t.rows, columns: t.columns.length, verdict, findings: f, web, used: nm + ng };
   }
-  return { parse, inspect, blended, randomColumns, impossible, chiTail, flatChance, random };
+  return { parse, inspect, blended, randomColumns, impossible, bodyLinks, risk, QUESTIONS, chiTail, flatChance, random };
 })();
 if (typeof module !== 'undefined') module.exports = Ghost;

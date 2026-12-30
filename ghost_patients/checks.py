@@ -214,6 +214,68 @@ def impossible(table: pd.DataFrame) -> list[tuple[int, int, str]]:
     return out
 
 
+# What a column measures, by its usual names, its LOINC code or its NHANES code.
+MEASURES = {
+    "upper blood pressure": r"systolic|sys_?bp|\bsbp|^ap_hi$|^sys$|8480-6",
+    "lower blood pressure": r"diastolic|dia_?bp|\bdbp|^ap_lo$|^dia$|8462-4",
+    "height": r"^height|8302-2|bmxht$", "weight": r"^weight|29463-7|bmxwt$",
+    "BMI": r"^bmi$|bmxbmi|39156-5|body.?mass", "waist": r"^waist(?!.?(to|hip|height))|bmxwaist",
+    "total cholesterol": r"^(total.?)?chol(es(terol)?)?(.?total)?$|totchol|lbxtc$|2093-3",
+    "LDL": r"^ldl|cholesterol.?ldl|ldl.?chol|18262-6|lbdldl$", "HDL": r"^hdl|cholesterol.?hdl|hdl.?chol|2085-9|lbdhdd$",
+    "triglycerides": r"^triglycer|^trig$|2571-8|lbxtr$", "blood sugar": r"glucose|blood.?sugar|2339-0|lbxglu$",
+    "HbA1c": r"a1c|glycohemo|4548-4|lbxgh$", "AST": r"^s?ast$|aspartate|\bsgot|lbxsassi|1920-8", "ALT": r"^s?alt$|alanine|alamine|\bsgpt|lbxsatsi|1742-6",
+    "hemoglobin": r"^ha?emoglobin(_|$| )|^hgb$|^hb$|^hemo$|\b718-7|lbxhgb", "hematocrit": r"^ha?ematocrit|^hct$|^pcv$|4544-3|lbxhct",
+    "red cells": r"^rbc$|^rc$|^red.?(blood.?)?cells?|789-8|lbxrbcsi", "cell size (MCV)": r"^mcv$|mean corpuscular volume|787-2|lbxmcvsi",
+    "creatinine": r"^(serum.?)?creatinine|^sc$|2160-0|lbxscr$", "urea": r"^bun|blood.?urea|^bu$|urea.?nitrogen|3094-0|lbxsbu$",
+}
+
+# Links a real body can't help having, with the weakest rank correlation that still counts. Each limit is half of
+# the weakest link found in any group (sex, age, diabetes, obesity) of 10,739 adults in the US survey NHANES,
+# 2015 to 2018. benchmark/links.py works them out.
+LINKS = [("upper blood pressure", "lower blood pressure", .15), ("height", "weight", .17), ("weight", "BMI", .33), ("waist", "BMI", .33),
+         ("waist", "weight", .38), ("total cholesterol", "LDL", .45), ("triglycerides", "HDL", -.22), ("blood sugar", "HbA1c", .16),
+         ("AST", "ALT", .35), ("hemoglobin", "hematocrit", .47), ("hemoglobin", "red cells", .28), ("creatinine", "urea", .16)]
+
+
+def recognize(table: pd.DataFrame) -> dict[str, pd.Series]:
+    """The columns whose meaning is clear from their name."""
+    out, taken = {}, set()
+    for what, pattern in MEASURES.items():
+        for name in table.columns:
+            if name not in taken and re.search(pattern, str(name).strip(), re.I):
+                x = pd.to_numeric(table[name], errors="coerce")
+                x = x.where(x > 0)
+                if x.notna().sum() >= MIN_ROWS and x.nunique() >= 10:
+                    out[what] = x
+                    taken.add(name)
+                    break
+    return out
+
+
+def body_links(table: pd.DataFrame) -> list[tuple[str, float, int, bool]]:
+    """
+    (which link, its strength here, people, broken?) for every known link this table can be checked for.
+
+    A made-up table can have plenty of links and still have the wrong ones. This asks for specific ones:
+    red blood is red because of hemoglobin, so hematocrit has to follow it. A link only counts as broken
+    when it is too weak even after allowing for luck.
+    """
+    x, out = recognize(table), []
+    pairs = [(f"{a} and {b}", x[a], x[b], limit) for a, b, limit in LINKS if a in x and b in x]
+    if {"total cholesterol", "LDL", "HDL", "triglycerides"} <= set(x):
+        pairs.append(("LDL and the formula it comes from", x["LDL"], x["total cholesterol"] - x["HDL"] - x["triglycerides"] / 5, .5))
+    if {"cell size (MCV)", "hematocrit", "red cells"} <= set(x):
+        pairs.append(("MCV and the formula it comes from", x["cell size (MCV)"], x["hematocrit"] / x["red cells"], .5))
+    for name, a, b, limit in pairs:
+        both = a.notna() & b.notna()
+        n = int(both.sum())
+        if n < MIN_ROWS:
+            continue
+        r = float(a[both].rank().corr(b[both].rank()))
+        out.append((name, r, n, abs(limit) - r * np.sign(limit) > 2.6 / np.sqrt(n)))
+    return out
+
+
 def repeated_rows(table: pd.DataFrame) -> tuple[float, int]:
     """Share of rows that copy an earlier row once ID columns are set aside, and how many columns were compared."""
     keep = [c for c in table.columns if table[c].nunique(dropna=False) <= 0.95 * len(table)]

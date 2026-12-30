@@ -4,7 +4,8 @@ import pytest
 
 from ghost_patients import inspect, text_report, verdict
 from ghost_patients.checks import blended_rows
-from ghost_patients.checks import impossible, random_columns
+from ghost_patients import QUESTIONS, risk
+from ghost_patients.checks import body_links, impossible, random_columns, recognize
 
 
 def random_patients(n=1500, seed=1):
@@ -161,3 +162,44 @@ def test_impossible_blood_pressures_are_counted_but_do_not_accuse():
     table.loc[:49, "DiastolicBP"] = 200
     assert impossible(table)[0][:2] == (50, 1000)
     assert verdict(inspect(table), 1000) == "No sign found"
+
+
+def lab_table(n=1500, seed=9, real=True):
+    """Blood results. In the real version each number follows from the others. In the fake one they are drawn separately."""
+    r = np.random.default_rng(seed)
+    hb = r.normal(14, 1.5, n)
+    t = pd.DataFrame({"Hemoglobin": hb, "Hematocrit": 3 * hb + r.normal(0, .8, n), "LDL": r.normal(120, 30, n), "HDL": r.normal(52, 12, n)})
+    t["Triglycerides"] = np.exp(4.8 - .02 * (t.HDL - 52) + r.normal(0, .4, n))
+    t["Total Cholesterol"] = t.LDL + t.HDL + t.Triglycerides / 5
+    if not real:
+        t = t.apply(lambda c: r.permutation(c.to_numpy()))
+    return t.round(1)
+
+
+def test_real_blood_results_pass_and_shuffled_ones_break():
+    assert not any(bad for *_, bad in body_links(lab_table()))
+    broken = [name for name, *_, bad in body_links(lab_table(real=False)) if bad]
+    assert {"hemoglobin and hematocrit", "total cholesterol and LDL", "LDL and the formula it comes from"} <= set(broken)
+
+
+def test_links_can_be_wrong_even_when_there_are_plenty_of_them():
+    """Everything here is tied to age, so nothing looks unrelated. The blood still makes no sense."""
+    t = lab_table(real=False)
+    age = np.random.default_rng(3).normal(60, 12, len(t))
+    t["Age"] = age.round()
+    for c in ("LDL", "Triglycerides", "HDL", "Hemoglobin"):
+        t[c] = (t[c] + t[c].std() * (age - 60) / 25).round(1)
+    t["Hematocrit"] = (42 - (age - 60) / 25 * 4 + np.random.default_rng(4).normal(0, 3, len(t))).round(1)
+    assert verdict(inspect(t), len(t)) == "Doesn't add up medically"
+
+
+def test_waist_to_hip_ratio_is_not_a_waist():
+    assert not recognize(pd.DataFrame({"waisthip": np.random.default_rng(0).random(500)}))
+
+
+def test_risk_needs_a_name_even_when_the_numbers_are_perfect():
+    everything = dict.fromkeys(QUESTIONS, True)
+    assert risk("No sign found", everything)[0] == "Low"
+    assert risk("No sign found", everything | {"who": False})[0] == "High"
+    assert risk("No sign found", everything | {"how": False, "paper": False})[0] == "Medium"
+    assert risk("Looks generated", everything)[0] == "High"

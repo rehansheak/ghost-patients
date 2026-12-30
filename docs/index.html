@@ -33,6 +33,10 @@ svg text{font:500 13px Schib;fill:var(--ink)}
 ul.signs{list-style:none;padding:0;margin-top:1.4rem;border-top:1px solid var(--line)}
 ul.signs li{border-bottom:1px solid var(--line);padding:.75rem 0;display:grid;grid-template-columns:5.2rem 1fr;gap:.8rem}
 ul.signs .m{font-weight:700;color:var(--soft)}ul.signs .m.y{color:var(--thread)}
+fieldset.src{border:0;padding:0;margin-top:2.6rem;border-top:2px solid var(--ink);padding-top:1.3rem}
+.src legend{float:left;width:100%;font-size:1.45rem;line-height:1.2;font-weight:800;letter-spacing:-.01em}.src legend+p{clear:both;padding-top:.4rem;max-width:44rem}
+.src label{display:grid;grid-template-columns:1.5rem 1fr;gap:.8rem;align-items:start;padding:.65rem 0;border-bottom:1px solid var(--line);cursor:pointer}.src .q{display:grid;grid-template-columns:1fr 1fr;gap:0 2.5rem;margin-top:.8rem}
+.src input{width:1.35rem;height:1.35rem;margin:.1rem 0 0;accent-color:var(--ink)}.src output{display:block;margin-top:1.2rem;max-width:44rem}.src output b{font-size:1.45rem;font-weight:800;margin-right:.3rem}.src output b.High{color:var(--thread)}
 ul.signs small{display:block;color:var(--soft);font-size:.95rem;overflow-wrap:anywhere}
 .text{margin-top:4.5rem;display:grid;grid-template-columns:1fr 1fr;gap:3.5rem}
 .text h2{font-size:1.75rem;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin-bottom:.8rem}
@@ -40,7 +44,7 @@ ul.signs small{display:block;color:var(--soft);font-size:.95rem;overflow-wrap:an
 table{border-collapse:collapse;width:100%;font-size:1rem}td{border-top:1px solid var(--line);padding:.6rem 0;vertical-align:top}td:last-child{white-space:nowrap;text-align:right;font-weight:700;padding-left:1rem}
 a{color:inherit;text-decoration-color:var(--thread);text-decoration-thickness:2px;text-underline-offset:3px}
 footer{margin-top:4.5rem;color:var(--soft);font-size:1rem;max-width:44rem}
-@media(max-width:800px){.top,.webs,#out .grid,.text{grid-template-columns:1fr;gap:2.2rem}}
+@media(max-width:800px){.top,.webs,#out .grid,.text{grid-template-columns:1fr;gap:2.2rem}.src .q{grid-template-columns:1fr}}
 </style></head>
 <body><div class="page">
 <div class="top">
@@ -59,7 +63,7 @@ footer{margin-top:4.5rem;color:var(--soft);font-size:1rem;max-width:44rem}
   <div><h2>What to do with a result</h2><p>Ask whoever posted the table where, when and by whom it was collected. A result here is a reason to ask. It is not proof that anyone did something wrong: many made-up tables are honest teaching material that somebody else later mistook for patients.</p>
   <p>It matters because models get built on these tables. In 2026, <a href="https://doi.org/10.1186/s12916-026-04981-y">researchers traced two doubtful Kaggle datasets</a> into 125 published prediction models.</p></div>
 </div>
-<footer>Red threads join columns that are related beyond chance (chi-square on binned values, 1% false discovery rate). A row counts as invented when it sits on the straight line between two other rows in at least four columns, closer than luck allows. A column counts as random when, among people who share one category, it is spread evenly and unrelated to every other column. The method, the tests and every mistake are in the project’s README and benchmark folder.</footer>
+<footer>Red threads join columns that are related beyond chance (chi-square on binned values, 1% false discovery rate). A row counts as invented when it sits on the straight line between two other rows in at least four columns, closer than luck allows. A column counts as random when, among people who share one category, it is spread evenly and unrelated to every other column. The medical links and their limits were measured in 10,739 adults from the US survey NHANES. The method, the tests and every mistake are in the project’s README and benchmark folder.</footer>
 </div>
 <script src="check.js"></script><script src="examples.js"></script>
 <script>
@@ -79,16 +83,20 @@ for (const k of ['real', 'fake']) { const e = EXAMPLES[k]; $('#' + k).innerHTML 
 
 const SAY = {
   'Looks generated': 'Almost no columns are related, and there is at least one more sign. Real groups of people rarely look like this. A planned experiment can.',
+  "Doesn't add up medically": 'Some of these numbers are tied together in every real body, and here they aren’t. Made-up tables often have links, but the wrong ones. Ask who measured these people before you use it.',
   'Padded with invented rows': 'Some rows were made by blending two others. It is a common way to pad a small group before training a model, and those rows are not people. Remove them before you count, test or publish anything.',
   'Some columns look generated': 'Two or more measurements behave like random numbers: spread evenly, and unrelated to everything else, even among similar people. Real bodies almost never do that. Ask how those columns were made before you use them.',
   'Look closer': 'One strong sign turned up. Find out how these rows were collected before you use them.',
   'No sign found': 'The columns are tied together the way real ones are. A careful fake would pass too, so still ask where the data came from.',
   'Not enough columns to tell': 'The main check needs more columns that can be compared. This table can’t pass or fail.',
   'Too few rows to tell': 'With fewer than 300 rows, chance looks too much like a pattern.' };
+const source = `<fieldset class="src"><legend>Now check where it came from</legend><p>A careful fake can pass every test above. It can’t make up a hospital that answers the phone. Open the table’s page and tick what you find there.</p><div class="q">${Object.entries(Ghost.QUESTIONS).map(([k, q]) => `<label><input type="checkbox" name="${k}"><span>${q}</span></label>`).join('')}</div><output id="risk"></output></fieldset>`;
 function report(name, r) {
   const f = r.findings, L = r.web.pairs.filter(p => p.linked).map(p => [p.i, p.j, p.strength]), sure = r.verdict !== 'Too few rows to tell';
   $('#out').innerHTML = `<div class="grid"><div><p class="file">${esc(name)}: ${r.rows.toLocaleString('en-US')} ${r.rows === 1 ? 'row' : 'rows'}, ${r.columns} columns</p><p class="verdict ${/generated|closer|invented/.test(r.verdict) ? 'bad' : ''}">${r.verdict}</p><p>${SAY[r.verdict]}</p>${sure ? `<ul class="signs">${f.map(x => `<li><span class="m ${x.flagged ? 'y' : ''}">${x.flagged ? 'Sign' : 'Fine'}</span><span>${esc(x.text)}${x.flagged && x.columns ? `<small>${x.columns.slice(0, 12).map(esc).join(', ')}${x.columns.length > 12 ? ' and more' : ''}</small>` : ''}</span></li>`).join('')}</ul>` : ''}</div>
-  <div class="web">${r.web.names.length > 1 ? web(r.web.names, L, !calm).replaceAll('var(--wall)', 'var(--paper)') + `<p class="note">${r.web.pairs.length ? tied(r.web.share, r.web.pairs.length) : ''}</p>` : ''}<p>${r.used < r.columns ? `${r.columns - r.used} ${r.columns - r.used === 1 ? 'column was' : 'columns were'} left out: IDs, names, dates, long text, or more than 25 of one kind.` : ''}</p></div></div>`;
+  <div class="web">${r.web.names.length > 1 ? web(r.web.names, L, !calm).replaceAll('var(--wall)', 'var(--paper)') + `<p class="note">${r.web.pairs.length ? tied(r.web.share, r.web.pairs.length) : ''}</p>` : ''}<p>${r.used < r.columns ? `${r.columns - r.used} ${r.columns - r.used === 1 ? 'column was' : 'columns were'} left out: IDs, names, dates, long text, or more than 25 of one kind.` : ''}</p></div></div>${source}`;
+  const rate = () => { const a = {}; for (const i of document.querySelectorAll('.src input')) a[i.name] = i.checked; const [level, why] = Ghost.risk(r.verdict, a); $('#risk').innerHTML = `<b class="${level}">${level} risk.</b> ${why}`; };
+  $('.src').onchange = rate; rate();
   $('#out').hidden = false; $('#out').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }
 async function take(file) {
