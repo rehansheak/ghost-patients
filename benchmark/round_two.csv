@@ -1,11 +1,11 @@
-table,rows,columns,page_says,where_it_says_so,copy
-Medical insurance costs,1338,7,synthetic,"Simulated from US Census statistics (R package liver, citing the textbook it comes from; the Kaggle page itself does not say)",https://github.com/stedy/Machine-Learning-with-R-datasets/blob/master/insurance.csv
-Smoker status (Kaggle Playground S3E24),159256,24,synthetic,"Made by a deep learning model trained on a real table",https://github.com/gitgoap/ml-olympiad-smoking
-Heart failure prediction,918,12,real,"Five older hospital datasets joined together",https://github.com/greedisgood999999/CVD_prediction
-Cardiovascular disease,70000,13,real,"Collected at medical examinations; the page does not say where",https://github.com/caravanuden/cardio
-Indian liver patients,583,11,real,"Collected in Andhra Pradesh, India",https://github.com/saahil1292/indian_liver_patients
-Hepatitis C blood tests,615,14,real,"Blood donors and patients, donated by Hannover Medical School",https://github.com/Ninjalice/HEPATITIS_C_MODEL
-Maternal health risk,1014,7,real,"Collected from hospitals and clinics in rural Bangladesh",https://github.com/Lembani/maternal_health_risk
-Diabetes prediction,100000,9,no source,"Calls itself patient data but names no source",https://github.com/anandprakash0/Diabetes-prediction
-Student depression,27901,18,no source,"Describes what such a dataset typically contains",https://github.com/vladyslava-stepanovska/student-depression-prediction
-Gym members,973,15,no source,"Describes the columns but not where they came from",https://github.com/eesunmoon/aml_project
+table,rows,columns,page_says,where_it_says_so,copy,verdict,by_hand
+Medical insurance costs,1338,7,synthetic,"Simulated from US Census statistics (R package liver, citing the textbook it comes from; the Kaggle page itself does not say)",https://github.com/stedy/Machine-Learning-with-R-datasets/blob/master/insurance.csv,No sign found,Missed. 137 of 1338 people are 18 or 19; every other age has 22 to 29.
+Smoker status (Kaggle Playground S3E24),159256,24,synthetic,Made by a deep learning model trained on a real table,https://github.com/gitgoap/ml-olympiad-smoking,No sign found,Missed. The model learned the real links and copied them.
+Heart failure prediction,918,12,real,Five older hospital datasets joined together,https://github.com/greedisgood999999/CVD_prediction,No sign found,172 people have a cholesterol of 0 and one has a blood pressure of 0. Blanks were probably saved as zero.
+Cardiovascular disease,70000,13,real,Collected at medical examinations; the page does not say where,https://github.com/caravanuden/cardio,No sign found,1236 people have a lower blood pressure number as high as the upper one or higher. Some are plainly typing slips such as 14020.
+Indian liver patients,583,11,real,"Collected in Andhra Pradesh, India",https://github.com/saahil1292/indian_liver_patients,No sign found,Nothing odd found. 13 copied rows.
+Hepatitis C blood tests,615,14,real,"Blood donors and patients, donated by Hannover Medical School",https://github.com/Ninjalice/HEPATITIS_C_MODEL,No sign found,Nothing odd found.
+Maternal health risk,1014,7,real,Collected from hospitals and clinics in rural Bangladesh,https://github.com/Lembani/maternal_health_risk,No sign found,562 of 1014 rows are copies. The copy check skips tables with fewer than 8 usable columns so it said nothing. Two heart rates are 7.
+Diabetes prediction,100000,9,no source,Calls itself patient data but names no source,https://github.com/anandprakash0/Diabetes-prediction,No sign found,Looks generated. See the note in RESULTS.md.
+Student depression,27901,18,no source,Describes what such a dataset typically contains,https://github.com/vladyslava-stepanovska/student-depression-prediction,No sign found,Can't tell. Ages run to 59 and a few cities are not cities.
+Gym members,973,15,no source,Describes the columns but not where they came from,https://github.com/eesunmoon/aml_project,No sign found,Heart-rate columns look generated. See the note in RESULTS.md.

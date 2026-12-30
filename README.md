@@ -1,8 +1,16 @@
 # Ghost Patients
 
-Checks a table of patients for signs that it was made by a random number generator.
+Some of the "patients" in popular health datasets never existed. This checks a table for signs that a computer made them up.
 
-Popular "patient" datasets on Kaggle get used in medical papers. In 2026, [Gibson, White and Barnett](https://doi.org/10.1186/s12916-026-04981-y) traced two of doubtful origin into 125 published prediction models. Finding that took people reading papers. This tool looks at the numbers themselves, takes seconds, and needs no trusted copy to compare with.
+![Two scatter plots of age against blood pressure. For real people the average climbs with age. In the made-up table it is flat.](benchmark/real_and_made_up.png)
+
+In real people, blood pressure rises with age. If somebody fills in each column separately, that link disappears, however realistic each number looks. The tool looks for missing links like that one.
+
+It matters because people train medical models on these files. In 2026, [Gibson, White and Barnett](https://doi.org/10.1186/s12916-026-04981-y) traced two datasets of doubtful origin into 125 published prediction models.
+
+**It only catches careless fakes.** On ten new health tables it missed both that say they are synthetic. [What happened and why](benchmark/RESULTS.md#round-two-ten-tables-it-had-never-seen).
+
+## Use it
 
 **In a browser:** open `docs/index.html` and choose a CSV file. Nothing is uploaded. The page has no server.
 
@@ -54,7 +62,7 @@ This matters most when padding happens before the data is split for testing. The
 
 **Rounding hides it.** At three decimals it still caught 9 of the 15. At one decimal it caught only two.
 
-**It only catches careless fakes.** It flagged all four of the Kaggle health tables here whose columns were filled separately. It missed all 12 tables in the same R collection that are labelled simulated or fake, because their authors built the links in on purpose. It also misses the stroke dataset questioned in the paper above.
+**It only catches careless fakes.** It flagged all four of the Kaggle health tables here whose columns were filled separately. It missed all 12 tables in the same R collection that are labelled simulated or fake, because their authors built the links in on purpose. In a second round of ten new health tables, listed before testing, it accused none of the five described as real, but missed both that say they are synthetic and two more that look generated when you read them by hand. It also misses the stroke dataset questioned in the paper above.
 
 So "No sign found" is not a certificate. Details and every miss are in [benchmark/RESULTS.md](benchmark/RESULTS.md).
 

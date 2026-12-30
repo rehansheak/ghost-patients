@@ -38,6 +38,40 @@ The seven are a rapeseed field trial, class sizes in Tennessee (STAR), food deli
 
 \* Not looked at until the checks were written.
 
+## Round two: ten tables it had never seen
+
+The list, and what each page claims, was committed before anything was run ([a43ac8b](https://github.com/sheakrehan02-pixel/ghost-patients/commit/a43ac8b)). No cut-off was changed afterwards. Everything is in `round_two.csv`.
+
+| Table | Its page says | Pairs related | Verdict | Looking by hand |
+|---|---|---:|---|---|
+| Medical insurance costs (1,338) | Synthetic | 29% | **No sign found (missed)** | 137 people are 18 or 19; every other age has 22 to 29 |
+| Smoker status, Kaggle S3E24 (159,256) | Synthetic | 61% | **No sign found (missed)** | Made by a model that learned the real links |
+| Heart failure (918) | Real | 82% | No sign found | 172 people have a cholesterol of 0, probably blanks |
+| Cardiovascular disease (70,000) | Real | 48% | No sign found | 1,236 impossible blood pressures, some plainly typing slips |
+| Indian liver patients (583) | Real | 69% | No sign found | Nothing odd |
+| Hepatitis C blood tests (615) | Real | 60% | No sign found | Nothing odd |
+| Maternal health risk (1,014) | Real | 100% | No sign found | 562 rows are copies, and two heart rates are 7 |
+| Diabetes prediction (100,000) | No source | 67% | **No sign found** | **Looks generated** |
+| Student depression (27,901) | No source | 30% | No sign found | Can't tell |
+| Gym members (973) | No source | 37% | **No sign found** | **Heart rates look generated** |
+
+So the tool accused none of the five tables described as real, and it missed both that are declared synthetic. Ten out of ten came back "No sign found". That is a much worse score than round one, where four Kaggle tables were filled in one column at a time.
+
+I could not open the Kaggle pages from the machine that ran this. Rows and columns match the sizes quoted elsewhere for each table, but nobody has compared the files with the Kaggle downloads byte for byte.
+
+**The diabetes table.** Two of its columns are blood sugar and HbA1c, which is a three-month average of blood sugar. [In real people the average and the HbA1c go up together](https://doi.org/10.2337/dc08-0545). Here:
+
+- Among the 8,500 people with diabetes, the correlation between the two is -0.01. Among the 91,500 without, it is 0.00.
+- Those two counts are exact round numbers.
+- HbA1c takes 18 different values in 100,000 people. Each value is about equally common within each group.
+- 25,495 people share a BMI of 27.32. That may only be how blanks were filled in.
+
+Overall the two columns do look related (0.17), because people with diabetes get higher numbers in both. That is what fooled the check.
+
+**The gym table.** Resting, average and highest heart rate have nothing to do with each other or with age (every correlation is between -0.04 and 0.06). All of them are spread flat between two limits, and 28 people have an average heart rate as high as their highest. Its other columns are linked, so the table as a whole passes.
+
+**What would help most:** look inside groups. Split a table by each category, then ask whether the measurements are still related among people in the same group. The diabetes table falls apart the moment you do that. It needs testing on the 846 ordinary tables first, because a real table with a small group could look unrelated by luck.
+
 ## Blended rows
 
 Five real tables, padded with `imbalanced-learn` 0.14.2 (seed 0). Each number is the share of 200 sampled rows that the check called invented. 5% raises the flag.
@@ -70,7 +104,8 @@ Pima is hard because only two of its eight columns have decimals, so there is li
 
 ## What it cannot see
 
-- **Fakes with links built in.** All 12 labelled simulations in Rdatasets got through.
+- **Fakes with links built in.** All 12 labelled simulations in Rdatasets got through, and so did both declared ones in round two.
+- **Links that only exist between groups.** See the diabetes table above.
 - **Copies of real data with noise added.** `tests/test_checks.py` keeps this blind spot as a test.
 - **Padding that was rounded** to one or two decimals, or made by a method other than straight-line blending.
 - **Planned experiments.** A balanced design has unrelated columns on purpose.
