@@ -43,7 +43,7 @@ The table that "looks generated" and the six to "look closer" at are a rapeseed 
 
 ## Round two: ten tables it had never seen
 
-The list, and what each page claims, was committed before anything was run ([a43ac8b](https://github.com/sheakrehan02-pixel/ghost-patients/commit/a43ac8b)). No cut-off was changed afterwards. Everything is in `round_two.csv`.
+The list, and what each page claims, was committed before anything was run ([a43ac8b](https://github.com/rehansheak/ghost-patients/commit/a43ac8b)). No cut-off was changed afterwards. Everything is in `round_two.csv`.
 
 | Table | Its page says | Pairs related | Verdict | Looking by hand |
 |---|---|---:|---|---|
@@ -79,7 +79,7 @@ Overall the two columns do look related (0.17), because people with diabetes get
 
 Round two showed what was missing, so I built it. The new check holds one category still, such as diabetes yes or no, and looks at people who share it. A measurement counts as random when it is spread evenly over its values and unrelated to every other column. Two such measurements raise "Some columns look generated".
 
-It now flags the diabetes table (HbA1c and blood sugar) and the gym table (age, highest and resting heart rate). **That proves little, because I built it while looking at those two.** So I committed a new list and the finished check together ([3cf9bc4](https://github.com/sheakrehan02-pixel/ghost-patients/commit/3cf9bc4)), then ran it once. Nothing was changed afterwards. The list is in `round_three.csv`.
+It now flags the diabetes table (HbA1c and blood sugar) and the gym table (age, highest and resting heart rate). **That proves little, because I built it while looking at those two.** So I committed a new list and the finished check together ([3cf9bc4](https://github.com/rehansheak/ghost-patients/commit/3cf9bc4)), then ran it once. Nothing was changed afterwards. The list is in `round_three.csv`.
 
 | Table | Its page says | Pairs related | Verdict |
 |---|---|---:|---|
@@ -106,7 +106,7 @@ Round three missed Synthea because its patients have plenty of links. So the new
 
 There are 12 such links, plus two formulas (LDL and cell size are worked out from other columns). Each limit is **half of the weakest link found in any group** of that survey, by sex, age, diabetes or obesity. `links.py` works them out. Ten of the 858 ordinary tables have columns it can check, and none of their 14 links came out broken.
 
-I committed the finished check and a list of nine new tables together ([26bc7b9](https://github.com/sheakrehan02-pixel/ghost-patients/commit/26bc7b9)), then ran them once.
+I committed the finished check and a list of nine new tables together ([26bc7b9](https://github.com/rehansheak/ghost-patients/commit/26bc7b9)), then ran them once.
 
 | Table | Its page says | Verdict |
 |---|---|---|
